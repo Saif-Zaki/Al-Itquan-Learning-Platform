@@ -1,0 +1,10 @@
+{
+  "description": "Learn and teach the Quran through courses, live lessons, memorization tracking, assessments, and family progress tools, with Quran and Tafsir browsing for all.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
