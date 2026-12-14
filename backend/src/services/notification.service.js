@@ -1,4 +1,4 @@
-import { Announcement, Notification, ParentChildLink, Enrollment, ClassGroup, CourseAssignment } from '../models/index.js';
+import { Announcement, Notification, ParentChildLink, Enrollment, ClassGroup } from '../models/index.js';
 import AppError from '../utils/AppError.js';
 import { uniqueIds } from '../utils/helpers.js';
 import { parsePagination, paginated } from '../utils/response.js';
@@ -19,17 +19,13 @@ export async function notifyParentsOf(studentId, payload, opts) {
   return parentIds;
 }
 
-/** Student ids + teaching Sheikh(s) of a class group. */
+/** Active Student ids + the Sheikh explicitly assigned to this class group. */
 export async function getGroupMemberIds(groupId, { includeSheikh = true } = {}) {
   const students = await Enrollment.activeStudentIds(groupId);
   if (!includeSheikh) return { students, teachers: [] };
-  const group = await ClassGroup.findById(groupId).select('sheikh course').lean();
+  const group = await ClassGroup.findById(groupId).select('sheikh').lean();
   if (!group) return { students, teachers: [] };
-  let teachers = group.sheikh ? [group.sheikh] : [];
-  if (!teachers.length) {
-    const assignments = await CourseAssignment.find({ course: group.course, isActive: true }).select('sheikh').lean();
-    teachers = assignments.map((a) => a.sheikh);
-  }
+  const teachers = group.sheikh ? [group.sheikh] : [];
   return { students, teachers };
 }
 

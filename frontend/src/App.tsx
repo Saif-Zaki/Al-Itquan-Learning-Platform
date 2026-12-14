@@ -199,13 +199,26 @@ function AuthPage({ mode, setRoute, onAuthed, resetToken, setResetToken }: { mod
 /* ───────────────────────── Dashboard (live data) ───────────────────────── */
 type Row = { key: string; title: string; sub?: string; badge?: string; lead?: string; actions?: { label: string; run: () => Promise<void> | void }[] };
 type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" | "attendance" | "announcements" };
-type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void };
+type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void; openLectureDetails: (lectureId: string) => void };
 
 const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.students ?? d?.history?.items ?? []);
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
 const hhmm = (d?: string) => (d ? new Date(d).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "•");
 const nm = (u: any) => (u?.fullName ? shortName(u.fullName) : "");
 const idOf = (x: any) => x?._id ?? x?.id;
+const lectureDetails = (lecture: any) => {
+  const timing = `${fmtDate(lecture.startsAt)}${lecture.endsAt ? `–${hhmm(lecture.endsAt)}` : ""}`;
+  const group = [lecture.classGroup?.course?.title, lecture.classGroup?.groupName, nm(lecture.classGroup?.sheikh) || "Sheikh not assigned"].filter(Boolean).join(" • ");
+  return [timing, group].filter(Boolean).join(" • ");
+};
+const joinWindowMessage = (lecture: any) => {
+  if (lecture.joinAvailable || !["SCHEDULED", "RESCHEDULED"].includes(lecture.status)) return "";
+  if (!lecture.joinAvailableAt) return "Meeting link will be available before the lecture starts.";
+  const opensAt = new Date(lecture.joinAvailableAt);
+  return opensAt.getTime() > Date.now()
+    ? `Meeting link opens ${fmtDate(lecture.joinAvailableAt)}.`
+    : "Meeting link is not available at this time.";
+};
 
 const joinLecture = async (id: string) => {
   const r = await post<{ meetLink: string }>(`/lectures/${id}/join`);
@@ -221,23 +234,41 @@ const openMaterial = async (id: string) => {
 
 const lectureRows = (c: Ctx, items: any[]): Row[] => items.map((l) => ({
   key: l._id, lead: hhmm(l.startsAt), title: l.topic,
-  sub: `${fmtDate(l.startsAt)} • ${l.classGroup?.course?.title ?? l.classGroup?.groupName ?? ""}`,
+  sub: [lectureDetails(l), c.user.role === "STUDENT" ? joinWindowMessage(l) : ""].filter(Boolean).join(" • "),
   badge: l.status,
   actions: [
-    ...(["STUDENT", "SHEIKH"].includes(c.user.role) && l.status !== "CANCELED" ? [{ label: "Join", run: () => joinLecture(l._id) }] : []),
+    ...(c.user.role === "STUDENT" ? [{ label: "Details", run: () => c.openLectureDetails(l._id) }] : []),
+    ...(l.joinAvailable ? [{ label: "Join", run: () => joinLecture(l._id) }] : []),
     ...(c.user.role === "SHEIKH" ? [{ label: "Attendance", run: () => c.openAttendance(l._id) }] : []),
   ],
 }));
-const scheduleRows = (items: any[]): Row[] => items.map((s) => ({ key: s._id, lead: s.startTime, title: s.course?.title ?? "Class", sub: `${s.dayOfWeek} ${s.startTime}–${s.endTime} • ${s.classGroup?.groupName ?? ""}${s.sheikh ? " • " + nm(s.sheikh) : ""}`, badge: s.semester }));
-const courseRows = (items: any[]): Row[] => items.map((c) => ({
-  key: c._id, lead: "✦", title: c.title,
-  sub: [c.semester, c.myGroup?.groupName, c.groups?.map((g: any) => `${g.groupName} ${g.currentEnrolled}/${g.maxStudents}`).join(", "), c.assignedSheikhs?.map(nm).join(", ")].filter(Boolean).join(" • "),
-  badge: c.category?.replace(/_/g, " "),
+const scheduleRows = (items: any[]): Row[] => items.map((s) => ({ key: s._id, lead: s.startTime, title: s.course?.title ?? "Class", sub: `${s.dayOfWeek} ${s.startTime}–${s.endTime} • ${s.classGroup?.groupName ?? ""} • ${nm(s.sheikh) || "Sheikh not assigned"}`, badge: s.semester }));
+const courseRows = (items: any[]): Row[] => items.map((c) => {
+  const sheikh = c.myGroup
+    ? nm(c.myGroup.sheikh) || "Sheikh not assigned"
+    : c.assignedSheikhs?.map(nm).filter(Boolean).join(", ");
+  return {
+    key: c._id, lead: "✦", title: c.title,
+    sub: [c.semester, c.myGroup?.groupName, c.groups?.map((g: any) => `${g.groupName} ${g.currentEnrolled}/${g.maxStudents}`).join(", "), sheikh].filter(Boolean).join(" • "),
+    badge: c.category?.replace(/_/g, " "),
+  };
+});
+const notifRows = (items: any[], openLectureDetails?: (lectureId: string) => void): Row[] => items.map((n) => ({
+  key: n._id,
+  lead: n.isRead ? "•" : "●",
+  title: n.title,
+  sub: `${n.message} — ${fmtDate(n.sentAt ?? n.createdAt)}`,
+  badge: n.type,
+  actions: [
+    ...(n.relatedModel === "OnlineLecture" && n.relatedId && openLectureDetails
+      ? [{ label: "View lecture", run: () => openLectureDetails(n.relatedId) }]
+      : []),
+    ...(!n.isRead ? [{ label: "Mark read", run: async () => { await api("PATCH", `/notifications/${n._id}/read`, {}); } }] : []),
+  ],
 }));
-const notifRows = (items: any[]): Row[] => items.map((n) => ({ key: n._id, lead: n.isRead ? "•" : "●", title: n.title, sub: `${n.message} — ${fmtDate(n.sentAt ?? n.createdAt)}`, badge: n.type, actions: n.isRead ? [] : [{ label: "Mark read", run: async () => { await api("PATCH", `/notifications/${n._id}/read`, {}); } }] }));
 const annRows = (items: any[]): Row[] => items.map((a) => ({ key: a._id, lead: "📢", title: a.title, sub: `${a.content} — ${fmtDate(a.publishedAt ?? a.createdAt)}`, badge: a.targetAudience }));
 const upcoming = (c: Ctx) => get("/lectures", { upcoming: true, limit: 8 }).then((d) => lectureRows(c, list(d)));
-const sid = (c: Ctx) => (c.user.role === "PARENT" ? idOf(c.child) : c.user._id);
+const sid = (c: Ctx) => (c.user.role === "PARENT" ? idOf(c.child) : idOf(c.user));
 
 const sections: Record<Role, Section[]> = {
   Student: [
@@ -249,7 +280,7 @@ const sections: Record<Role, Section[]> = {
     { nav: "Attendance", icon: "check", custom: "attendance" },
     { nav: "Quran progress", icon: "chart", custom: "progress" },
     { nav: "Achievements", icon: "award", load: (c) => get(`/academic/points/${sid(c)}`).then((d: any) => [{ key: "bal", lead: "★", title: `${d.balance ?? 0} points`, sub: "Total balance" }, ...list(d.recent).map((p: any) => ({ key: p._id, lead: p.points > 0 ? `+${p.points}` : `${p.points}`, title: p.description ?? p.reason, sub: fmtDate(p.createdAt), badge: p.reason?.replace(/_/g, " ") }))]) },
-    { nav: "Messages", icon: "message", load: () => get("/notifications").then((d) => notifRows(list(d))) },
+    { nav: "Messages", icon: "message", load: (c) => get("/notifications").then((d) => notifRows(list(d), c.openLectureDetails)) },
     { nav: "Announcements", icon: "bell", custom: "announcements" },
     { nav: "Linked parents", icon: "users", load: () => get("/auth/parents").then((d) => list(d).map((link: any) => { const parent = link.parent ?? link; return { key: idOf(parent), lead: nm(parent)[0] ?? "P", title: parent.fullName, sub: `${parent.email ?? ""}${parent.phone ? ` • ${parent.phone}` : ""}`, badge: link.relationType }; })) },
     { nav: "Profile & security", icon: "settings", custom: "settings" },
@@ -390,7 +421,8 @@ function StudentMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
 function StudentAttendancePanel({ c }: { c: Ctx }) {
   const [status, setStatus] = useState("");
   const [page, setPage] = useState(1);
-  const state = useLoad(() => get("/academic/attendance", { studentId: c.user._id, status: status || undefined, page, limit: 20 }), [c.user._id, status, page]);
+  const studentId = idOf(c.user);
+  const state = useLoad(() => get("/academic/attendance", { studentId, status: status || undefined, page, limit: 20 }), [studentId, status, page]);
   const rows: any[] = state.data?.items ?? [];
   const summary = state.data?.summary ?? {};
   return <>
@@ -415,9 +447,10 @@ function StudentAttendancePanel({ c }: { c: Ctx }) {
 }
 
 function StudentProgressPanel({ c }: { c: Ctx }) {
+  const studentId = idOf(c.user);
   const [progress, evaluations] = [
-    useLoad(() => get(`/academic/quran-progress/${c.user._id}`), [c.user._id]),
-    useLoad(() => get("/academic/evaluations", { studentId: c.user._id, limit: 20 }), [c.user._id]),
+    useLoad(() => get(`/academic/quran-progress/${studentId}`), [studentId]),
+    useLoad(() => get("/academic/evaluations", { studentId, limit: 20 }), [studentId]),
   ];
   const cur = progress.data?.current;
   const juz = Number(cur?.completedJuzCount ?? 0);
@@ -449,19 +482,36 @@ function StudentProgressPanel({ c }: { c: Ctx }) {
 }
 
 function StudentLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
-  const state = useLoad(() => get("/lectures", { upcoming: true, limit: 30 }), [tick]);
+  const [page, setPage] = useState(1);
+  const [lectureView, setLectureView] = useState<"ALL" | "UPCOMING">("ALL");
+  const state = useLoad(() => get("/lectures", {
+    ...(lectureView === "UPCOMING" ? { upcoming: true } : {}),
+    limit: 20,
+    page,
+  }), [tick, page, lectureView]);
   const lectures: any[] = list(state.data);
-  return <Panel title="Online lectures">
-    {state.loading ? <p className="empty-note">Loading lectures…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
-      <RowList rows={lectures.map((lecture: any) => ({
-        key: lecture._id,
-        lead: hhmm(lecture.startsAt),
-        title: lecture.topic,
-        sub: `${fmtDate(lecture.startsAt)} • ${lecture.classGroup?.course?.title ?? lecture.classGroup?.groupName ?? ""}`,
-        badge: lecture.status,
-        actions: ["SCHEDULED", "RESCHEDULED", "ONGOING"].includes(lecture.status) ? [{ label: "Join lecture", run: () => joinLecture(lecture._id) }] : [],
-      }))} empty="No lectures are available for your enrolled groups." flash={c.flash} reload={c.reload}/>}
-  </Panel>;
+  return <>
+    <Panel title="Online lectures">
+      <div className="admin-toolbar">
+        <label>Show<select aria-label="Filter student lectures" value={lectureView} onChange={(event) => { setLectureView(event.target.value === "UPCOMING" ? "UPCOMING" : "ALL"); setPage(1); }}>
+          <option value="ALL">All lectures</option>
+          <option value="UPCOMING">Upcoming and live</option>
+        </select></label>
+      </div>
+      {state.loading ? <p className="empty-note">Loading lectures…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <RowList rows={lectures.map((lecture: any) => ({
+          key: lecture._id,
+          lead: hhmm(lecture.startsAt),
+          title: lecture.topic,
+          sub: [lectureDetails(lecture), joinWindowMessage(lecture)].filter(Boolean).join(" • "),
+          badge: lecture.status,
+          actions: [{ label: "Details", run: () => c.openLectureDetails(lecture._id) },
+            ...(lecture.joinAvailable ? [{ label: "Join lecture", run: () => joinLecture(lecture._id) }] : [])],
+        }))} empty={lectureView === "UPCOMING" ? "No upcoming or live lectures are available for your enrolled groups." : "No lectures are available for your enrolled groups."} flash={c.flash} reload={c.reload}/>}
+    </Panel>
+    {state.data?.pagination && state.data.pagination.totalPages > 1 &&
+      <AdminPager page={state.data.pagination.page} pages={state.data.pagination.totalPages} onChange={setPage}/>}
+  </>;
 }
 
 function StudentAnnouncementsPanel({ c }: { c: Ctx }) {
@@ -481,7 +531,7 @@ function StudentAnnouncementsPanel({ c }: { c: Ctx }) {
 }
 
 function StudentSettingsPanel({ user, flash }: { user: User; flash: (message: string) => void }) {
-  const profile = useLoad(() => get<User>("/auth/me"), [user._id]);
+  const profile = useLoad(() => get<User>("/auth/me"), [idOf(user)]);
   const [name, setName] = useState(user.fullName);
   const [phone, setPhone] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -566,7 +616,7 @@ function AdminPager({ page, pages, onChange }: { page: number; pages: number; on
 }
 
 function AdminSettingsPanel({ user, flash }: { user: User; flash: (m: string) => void }) {
-  const profile = useLoad(() => get<User>("/auth/me"), [user._id]);
+  const profile = useLoad(() => get<User>("/auth/me"), [idOf(user)]);
   const [name, setName] = useState(user.fullName);
   const [phone, setPhone] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
@@ -1154,6 +1204,7 @@ function AdminLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
 
 function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
   const role = roleLabel(c.user.role);
+  const studentId = idOf(c.user);
   const s = useLoad(async () => {
     const [courses, lects, unread, extra] = await Promise.allSettled([
       get("/courses", c.user.role === "PARENT" && c.child ? { studentId: idOf(c.child) } : undefined),
@@ -1161,16 +1212,19 @@ function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
       get("/notifications/unread-count"),
       c.user.role === "ADMIN" ? get("/users", { limit: 1 }) :
       c.user.role === "STUDENT" ? Promise.all([
-        get(`/academic/quran-progress/${c.user._id}`),
-        get("/academic/attendance", { studentId: c.user._id, limit: 1 }),
+        get(`/academic/quran-progress/${studentId}`),
+        get("/academic/attendance", { studentId, limit: 1 }),
         get("/notifications/announcements", { limit: 3 }),
         get("/notifications/unread-count"),
       ]) :
       c.user.role === "PARENT" ? get("/auth/children") : Promise.resolve(null),
     ]);
     const v = (r: PromiseSettledResult<any>) => (r.status === "fulfilled" ? r.value : null);
-    return { courses: v(courses), lectures: v(lects), unread: v(unread)?.count ?? 0, extra: v(extra) };
-  }, [c.child?._id, c.user._id]);
+    const errors = [courses, lects, unread, extra]
+      .filter((r): r is PromiseRejectedResult => r.status === "rejected")
+      .map((r) => r.reason instanceof Error ? r.reason.message : "A dashboard section could not be loaded.");
+    return { courses: v(courses), lectures: v(lects), unread: v(unread)?.count ?? 0, extra: v(extra), errors };
+  }, [idOf(c.child), studentId]);
   const d = s.data;
   const nCourses = d ? (d.courses?.pagination?.total ?? list(d.courses).length) : "…";
   const lectures = d ? lectureRows(c, list(d.lectures)) : [];
@@ -1181,10 +1235,11 @@ function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
     Admin: [[String(d.extra?.pagination?.total ?? "—"), "Users", "All roles"], [String(nCourses), "Courses", ""], [String(lectures.length), "Upcoming lectures", ""]],
   }[role] as [string, string, string][];
   return <>
+    {d && d.errors?.length > 0 && <p className="form-msg form-error" role="alert">{d.errors.join(" • ")}</p>}
     <div className="metric-grid">{cards.map((x, i) => <article key={i}><div className={`metric-icon m${i}`}><Icon name={i === 0 ? "book" : i === 1 ? "check" : "award"}/></div><div><b>{x[0]}</b><span>{x[1]}</span><small>{x[2]}</small></div></article>)}</div>
     <div className="dash-cols">
       <Panel title="Upcoming lectures" action={role === "Parent" ? undefined : role === "Sheikh" ? "Attendance" : "All lectures"} onAction={() => setNav(role === "Sheikh" ? "Attendance" : "Lectures")}><RowList rows={lectures} empty="No upcoming lectures." flash={c.flash} reload={c.reload}/></Panel>
-      {role === "Student" ? <ProgressPanel studentId={c.user._id}/> : role === "Parent" ? <ProgressPanel studentId={idOf(c.child?.student ?? c.child)}/> : <Panel title="Quick links"><div className="updates">{(sections[role].slice(1, 5)).map((x) => <p key={x.nav}><i className="green"/><span><b style={{ cursor: "pointer" }} onClick={() => setNav(x.nav)}>{x.nav}</b><small>Open {x.nav.toLowerCase()}</small></span></p>)}</div></Panel>}
+      {role === "Student" ? <ProgressPanel studentId={studentId}/> : role === "Parent" ? <ProgressPanel studentId={idOf(c.child?.student ?? c.child)}/> : <Panel title="Quick links"><div className="updates">{(sections[role].slice(1, 5)).map((x) => <p key={x.nav}><i className="green"/><span><b style={{ cursor: "pointer" }} onClick={() => setNav(x.nav)}>{x.nav}</b><small>Open {x.nav.toLowerCase()}</small></span></p>)}</div></Panel>}
     </div>
   </>;
 }
@@ -1205,6 +1260,25 @@ function AttendanceModal({ lectureId, onClose, flash }: { lectureId: string; onC
     <Button onClick={save}>Save attendance</Button></div></div>;
 }
 
+function LectureDetailsModal({ lectureId, onClose, flash }: { lectureId: string; onClose: () => void; flash: (message: string) => void }) {
+    const state = useLoad(() => get(`/lectures/${lectureId}`), [lectureId]);
+    const lecture = state.data;
+    const canJoin = lecture?.joinAvailable === true;
+    const showJoinWindow = lecture && !canJoin && ["SCHEDULED", "RESCHEDULED"].includes(lecture.status);
+    return <div className="modal-backdrop" onClick={onClose}><div className="modal" onClick={(event) => event.stopPropagation()}>
+      <div className="panel-title"><h3>{lecture?.topic ?? "Lecture details"}</h3><button onClick={onClose}>Close</button></div>
+      {state.loading ? <p className="empty-note">Loading lecture details…</p> : state.error ? <p className="form-error">{state.error}</p> : lecture &&
+        <>
+          <p>{lectureDetails(lecture)}</p>
+          <p>Status: <span className="status">{lecture.status}</span></p>
+          {showJoinWindow && <p className="empty-note">{joinWindowMessage(lecture)}</p>}
+          {canJoin && <Button onClick={async () => {
+            try { await joinLecture(lectureId); } catch (error) { flash(error instanceof Error ? error.message : "Could not join lecture"); }
+          }}>Join lecture</Button>}
+        </>}
+    </div></div>;
+}
+
 function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route)=>void; onLogout: () => void }) {
   const role = roleLabel(user.role);
   const navItems = sections[role];
@@ -1215,15 +1289,16 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
   const [children, setChildren] = useState<any[]>([]);
   const [childId, setChildId] = useState("");
   const [attLecture, setAttLecture] = useState("");
+  const [lectureDetailsId, setLectureDetailsId] = useState("");
   const [unread, setUnread] = useState(0);
   const flash = (m: string) => { setToast(m); setTimeout(() => setToast(""), 4500); };
   const reload = () => setTick((t) => t + 1);
-  useEffect(() => { if (user.role === "PARENT") get("/auth/children").then((d) => { const l = list(d); setChildren(l); setChildId((id) => id || idOf(l[0]?.student ?? l[0]) || ""); }).catch(() => {}); }, [user._id, tick]);
+  useEffect(() => { if (user.role === "PARENT") get("/auth/children").then((d) => { const l = list(d); setChildren(l); setChildId((id) => id || idOf(l[0]?.student ?? l[0]) || ""); }).catch(() => {}); }, [idOf(user), tick]);
   useEffect(() => { get("/notifications/unread-count").then((d: any) => setUnread(d?.count ?? 0)).catch(() => {}); }, [tick, nav]);
   const child = children.map((x) => x.student ?? x).find((s) => idOf(s) === childId);
-  const ctx: Ctx = { user, child, reload, flash, openAttendance: setAttLecture };
+  const ctx: Ctx = { user, child, reload, flash, openAttendance: setAttLecture, openLectureDetails: setLectureDetailsId };
   const section = navItems.find((x) => x.nav === nav) ?? navItems[0];
-  const data = useLoad(() => (section.load ? section.load(ctx) : Promise.resolve([] as Row[])), [nav, tick, childId, user._id]);
+  const data = useLoad(() => (section.load ? section.load(ctx) : Promise.resolve([] as Row[])), [nav, tick, childId, idOf(user)]);
   const today = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
   const [linkEmail, setLinkEmail] = useState("");
   const link = async (e: React.FormEvent) => { e.preventDefault(); try { await post("/auth/children", { studentEmail: linkEmail }); setLinkEmail(""); flash("Child account linked"); reload(); } catch (err) { flash(err instanceof Error ? err.message : "Failed"); } };
@@ -1241,7 +1316,7 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
         {toast && <p className="form-msg form-ok toast" role="status">{toast}</p>}
         {section.custom === "overview" ? <Overview c={ctx} setNav={setNav}/> :
          role === "Student" && section.custom === "progress" ? <StudentProgressPanel c={ctx}/> :
-         section.custom === "progress" ? <ProgressPanel studentId={role === "Parent" ? childId : user._id}/> :
+         section.custom === "progress" ? <ProgressPanel studentId={role === "Parent" ? childId : idOf(user)}/> :
          section.custom === "announce" && role === "Admin" ? <AnnouncePanel flash={flash}/> :
          role === "Student" && section.custom === "materials" ? <StudentMaterialsPanel c={ctx} tick={tick}/> :
          role === "Student" && section.custom === "attendance" ? <StudentAttendancePanel c={ctx}/> :
@@ -1264,6 +1339,7 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
       </main>
     </div>
     {attLecture && <AttendanceModal lectureId={attLecture} onClose={() => { setAttLecture(""); reload(); }} flash={flash}/>}
+    {lectureDetailsId && <LectureDetailsModal lectureId={lectureDetailsId} onClose={() => setLectureDetailsId("")} flash={flash}/>}
   </div>;
 }
 

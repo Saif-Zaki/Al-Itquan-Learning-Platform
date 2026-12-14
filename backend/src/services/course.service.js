@@ -85,7 +85,16 @@ async function attachCourseDetails(courses, { forAdminOrSheikh, studentId }) {
     };
     if (forAdminOrSheikh) return { ...base, groups: courseGroups };
     const mine = courseGroups.find((g) => String(g._id) === myGroupByCourse.get(String(course._id)));
-    return { ...base, myGroup: mine ? { _id: mine._id, groupName: mine.groupName } : null };
+    return {
+      ...base,
+      myGroup: mine
+        ? {
+            _id: mine._id,
+            groupName: mine.groupName,
+            sheikh: mine.sheikh ? { _id: mine.sheikh._id, fullName: mine.sheikh.fullName } : null,
+          }
+        : null,
+    };
   });
 }
 

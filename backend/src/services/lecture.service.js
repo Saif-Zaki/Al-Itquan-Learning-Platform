@@ -104,6 +104,17 @@ const syncProvider = async (operation, payload) => {
 };
 
 const lectureLabel = (lecture) => `"${lecture.topic}" on ${formatLocal(lecture.startsAt, env.schoolTimezone)}`;
+const JOINABLE_STATUSES = [LectureStatus.SCHEDULED, LectureStatus.RESCHEDULED, LectureStatus.ONGOING];
+const joinAvailableAt = (startsAt) => new Date(new Date(startsAt).getTime() - env.lectureJoinWindowMinutes * 60_000);
+
+async function dispatchLectureNotifications(groupId, payload, dedupePrefix) {
+  try {
+    return await notifyGroupScheduleChange(groupId, payload, { dedupePrefix });
+  } catch (error) {
+    console.error(`[lecture] notification dispatch failed for ${payload.relatedModel} ${payload.relatedId}:`, error.message);
+    throw error;
+  }
+}
 
 // ---- FR-25 / UC-22 Create, reschedule, cancel (Admin) -------------------------------------------
 async function assertLectureActorCanManage(user, lecture) {
@@ -160,9 +171,12 @@ async function validateRescheduleAgainstRecurringSchedules(group, { date, startT
 
 export async function createLecture(actor, { classGroupId, topic, date }) {
   if (actor.role !== UserRole.SHEIKH) throw new AppError('Only Sheikhs may create online lectures', 403);
-  const group = await ClassGroup.findById(classGroupId).populate('course', 'title semester');
+  const group = await ClassGroup.findById(classGroupId)
+    .populate('course', 'title semester')
+    .populate('sheikh', 'fullName');
   if (!group || !group.isActive || !group.course) throw new AppError('Active class group not found', 404);
-  if (!group.sheikh || String(group.sheikh) !== String(actor._id)) {
+  const assignedSheikhId = group.sheikh?._id ?? group.sheikh;
+  if (!assignedSheikhId || String(assignedSheikhId) !== String(actor._id)) {
     throw new AppError('You are not assigned to teach this class group', 403);
   }
   const schedule = await findApplicableSchedule(group, date);
@@ -184,10 +198,15 @@ export async function createLecture(actor, { classGroupId, topic, date }) {
   }
 
   await recordAudit({ action: AuditAction.LECTURE_CREATED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: `${group.course.title} / ${group.groupName}: ${lectureLabel(lecture)}`, after: lecture });
-  await notifyGroupScheduleChange(
+  await dispatchLectureNotifications(
     group._id,
-    { title: 'New online lecture', message: `${lecture.topic} is scheduled for ${lectureLabel(lecture)}.`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
-    { dedupePrefix: `LECTURE-CREATE:${lecture._id}` },
+    {
+      title: 'New online lecture',
+      message: `"${lecture.topic}" for ${group.course.title} / ${group.groupName}, with ${group.sheikh?.fullName ?? 'the assigned Sheikh'}, is scheduled for ${lectureLabel(lecture)}–${formatLocal(lecture.endsAt, env.schoolTimezone, 'HH:mm')}.`,
+      relatedModel: 'OnlineLecture',
+      relatedId: lecture._id,
+    },
+    `LECTURE-CREATE:${lecture._id}`,
   );
   return { ...lecture.toJSON(), meetLinkReady: true };
 }
@@ -196,7 +215,9 @@ export async function rescheduleLecture(actor, lectureId, { date, startTime, end
   const lecture = await OnlineLecture.findById(lectureId).select('+googleEventId');
   if (!lecture) throw new AppError('Lecture not found', 404);
   await assertLectureActorCanManage(actor, lecture);
-  const group = await ClassGroup.findById(lecture.classGroup).populate('course', 'semester');
+  const group = await ClassGroup.findById(lecture.classGroup)
+    .populate('course', 'semester')
+    .populate('sheikh', 'fullName');
   if (!group || !group.isActive || !group.course) throw new AppError('Active class group not found', 404);
   await validateRescheduleAgainstRecurringSchedules(group, { date, startTime, endTime });
   const before = { scheduledDate: lecture.scheduledDate, startTime: lecture.startTime, endTime: lecture.endTime, status: lecture.status };
@@ -205,10 +226,10 @@ export async function rescheduleLecture(actor, lectureId, { date, startTime, end
   await syncProvider('updateMeeting', { eventId: lecture.googleEventId, startsAt: lecture.startsAt, endsAt: lecture.endsAt });
 
   await recordAudit({ action: AuditAction.LECTURE_RESCHEDULED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: lecture.topic, before, after: { scheduledDate: lecture.scheduledDate, startTime: lecture.startTime, endTime: lecture.endTime, status: lecture.status }, metadata: { reason } });
-  await notifyGroupScheduleChange(
+  await dispatchLectureNotifications(
     lecture.classGroup,
-    { title: 'Lecture rescheduled', message: `The online lecture ${lectureLabel(lecture)} was rescheduled.${reason ? ` Reason: ${reason}` : ''}`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
-    { dedupePrefix: `LECTURE-RESCHEDULE:${lecture._id}:${lecture.rescheduleHistory.length}` },
+    { title: 'Lecture rescheduled', message: `The online lecture ${lectureLabel(lecture)} assigned to ${group.sheikh?.fullName ?? 'the assigned Sheikh'} was rescheduled.${reason ? ` Reason: ${reason}` : ''}`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
+    `LECTURE-RESCHEDULE:${lecture._id}:${lecture.rescheduleHistory.length}`,
   );
   return lecture.toJSON();
 }
@@ -217,16 +238,17 @@ export async function cancelLecture(actor, lectureId, { reason } = {}) {
   const lecture = await OnlineLecture.findById(lectureId).select('+googleEventId');
   if (!lecture) throw new AppError('Lecture not found', 404);
   await assertLectureActorCanManage(actor, lecture);
+  const group = await ClassGroup.findById(lecture.classGroup).populate('sheikh', 'fullName').lean();
   const before = { status: lecture.status };
 
   await lecture.cancel({ canceledBy: actor._id, reason });
   await syncProvider('cancelMeeting', { eventId: lecture.googleEventId });
 
   await recordAudit({ action: AuditAction.LECTURE_CANCELED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: lecture.topic, before, after: { status: lecture.status }, metadata: { reason } });
-  await notifyGroupScheduleChange(
+  await dispatchLectureNotifications(
     lecture.classGroup,
-    { title: 'Lecture canceled', message: `The online lecture ${lectureLabel(lecture)} was canceled.${reason ? ` Reason: ${reason}` : ''}`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
-    { dedupePrefix: `LECTURE-CANCEL:${lecture._id}` },
+    { title: 'Lecture canceled', message: `The online lecture ${lectureLabel(lecture)} assigned to ${group?.sheikh?.fullName ?? 'the assigned Sheikh'} was canceled.${reason ? ` Reason: ${reason}` : ''}`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
+    `LECTURE-CANCEL:${lecture._id}`,
   );
   return lecture.toJSON();
 }
@@ -246,23 +268,54 @@ export async function listLectures(user, query = {}) {
     if (query.to) filter.startsAt.$lte = new Date(query.to);
   }
   if (toBool(query.upcoming)) {
-    filter.startsAt = { ...(filter.startsAt ?? {}), $gte: new Date() };
-    filter.status = { $in: [LectureStatus.SCHEDULED, LectureStatus.RESCHEDULED, LectureStatus.ONGOING] };
+    const now = new Date();
+    const startRange = filter.startsAt ?? {};
+    const earliestStart = startRange.$gte && startRange.$gte > now ? startRange.$gte : now;
+    delete filter.startsAt;
+    delete filter.status;
+    filter.$or = [
+      {
+        status: { $in: [LectureStatus.SCHEDULED, LectureStatus.RESCHEDULED] },
+        startsAt: { ...startRange, $gte: earliestStart },
+      },
+      {
+        status: LectureStatus.ONGOING,
+        endsAt: { $gte: now },
+        ...(Object.keys(startRange).length ? { startsAt: startRange } : {}),
+      },
+    ];
   }
 
   const [items, total] = await Promise.all([
-    OnlineLecture.find(filter).sort({ startsAt: toBool(query.upcoming) ? 1 : -1 }).skip(pg.skip).limit(pg.limit).populate({ path: 'classGroup', select: 'groupName course', populate: { path: 'course', select: 'title' } }).lean(),
+    OnlineLecture.find(filter).sort({ startsAt: toBool(query.upcoming) ? 1 : -1 }).skip(pg.skip).limit(pg.limit).populate({ path: 'classGroup', select: 'groupName course sheikh isActive', populate: [{ path: 'course', select: 'title' }, { path: 'sheikh', select: 'fullName' }] }).lean(),
     OnlineLecture.countDocuments(filter),
   ]);
-  return paginated(items, pg, total); // googleMeetLink is select:false, so it is never in these results
+  const now = Date.now();
+  const joinableByRole = [UserRole.STUDENT, UserRole.SHEIKH].includes(user.role);
+  const visibleItems = items.map((lecture) => ({
+    ...lecture,
+    joinAvailableAt: joinAvailableAt(lecture.startsAt),
+    joinAvailable: Boolean(
+      joinableByRole
+      && lecture.classGroup?.isActive
+      && JOINABLE_STATUSES.includes(lecture.status)
+      && now >= new Date(lecture.startsAt).getTime() - env.lectureJoinWindowMinutes * 60_000
+      && now <= new Date(lecture.endsAt).getTime(),
+    ),
+  }));
+  return paginated(visibleItems, pg, total); // googleMeetLink is select:false, so it is never in these results
 }
 
 export async function getLecture(user, lectureId) {
-  const lecture = await OnlineLecture.findById(lectureId).populate({ path: 'classGroup', select: 'groupName course sheikh', populate: { path: 'course', select: 'title' } });
+  const lecture = await OnlineLecture.findById(lectureId).populate({ path: 'classGroup', select: 'groupName course sheikh', populate: [{ path: 'course', select: 'title' }, { path: 'sheikh', select: 'fullName' }] });
   if (!lecture) throw new AppError('Lecture not found', 404);
   const groupIds = await resolveGroupIdsFor(user, undefined).catch(() => []);
   if (groupIds && !groupIds.some((id) => String(id) === String(lecture.classGroup._id))) throw new AppError('You do not have access to this lecture', 403);
-  return lecture.toJSON();
+  return {
+    ...lecture.toJSON(),
+    joinAvailableAt: joinAvailableAt(lecture.startsAt),
+    joinAvailable: await lecture.verifyAccess(user._id),
+  };
 }
 
 // ---- FR-22 Protected join (SD-21, UC-24, UC-25) -------------------------------------------------

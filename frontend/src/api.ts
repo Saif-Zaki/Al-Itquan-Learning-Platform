@@ -40,7 +40,7 @@ export const get = <T = any>(path: string, query?: Query) => api<T>("GET", path,
 export const post = <T = any>(path: string, body?: unknown) => api<T>("POST", path, body ?? {});
 
 export type Role = "Student" | "Parent" | "Sheikh" | "Admin";
-export type User = { _id: string; fullName: string; email: string; role: "STUDENT" | "PARENT" | "SHEIKH" | "ADMIN"; [k: string]: any };
+export type User = { id: string; _id?: string; fullName: string; email: string; role: "STUDENT" | "PARENT" | "SHEIKH" | "ADMIN"; [k: string]: any };
 
 export const roleLabel = (r: User["role"]): Role => ({ STUDENT: "Student", PARENT: "Parent", SHEIKH: "Sheikh", ADMIN: "Admin" }[r] as Role);
 export const shortName = (full: string) => (full.match(/\(([^)]+)\)/)?.[1] ?? full).trim();
