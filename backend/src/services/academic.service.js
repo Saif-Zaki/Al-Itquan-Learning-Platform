@@ -5,7 +5,7 @@ import { snapshot } from '../utils/helpers.js';
 import { parsePagination, paginated } from '../utils/response.js';
 import { formatLocal } from '../utils/time.js';
 import {
-  AttendanceRecord, OnlineLecture, ClassGroup, Evaluation, Course, QuranProgress, RevisionRecord,
+  AttendanceRecord, OnlineLecture, ClassGroup, CourseAssignment, Enrollment, Evaluation, Course, QuranProgress, RevisionRecord,
   PointsTransaction, Student, User,
 } from '../models/index.js';
 import { assertStudentAccess } from '../middleware/auth.js';
@@ -19,6 +19,16 @@ import {
 
 const nameOf = async (userId) => (await User.findById(userId).select('fullName').lean())?.fullName ?? 'Student';
 const dateRange = (field, from, to) => (from || to ? { [field]: { ...(from ? { $gte: new Date(from) } : {}), ...(to ? { $lte: new Date(to) } : {}) } } : {});
+
+async function assertProgressAccess(user, studentId, courseId) {
+  await assertStudentAccess(user, studentId);
+  if (user.role !== UserRole.SHEIKH || !courseId) return;
+  const [assigned, enrolled] = await Promise.all([
+    CourseAssignment.isAssigned(user._id, courseId),
+    Enrollment.isEnrolledInCourse(studentId, courseId),
+  ]);
+  if (!assigned || !enrolled) throw new AppError('You are not assigned to this student course', 403);
+}
 
 // ---- Points (added feature: PointsTransaction) --------------------------------------------------
 /** Awards points idempotently (dedupeKey) and tells the student about the unlocked achievement. */
@@ -270,11 +280,11 @@ async function awardMemorizationTarget(progress) {
 }
 
 /** Adds a new progress entry (history is kept; the newest entry is the current progress). */
-export async function updateQuranProgress(sheikh, data) {
-  await assertStudentAccess(sheikh, data.studentId);
+export async function updateQuranProgress(user, data) {
+  await assertProgressAccess(user, data.studentId, data.courseId);
   const progress = await QuranProgress.create({
     student: data.studentId,
-    recordedBy: sheikh._id,
+    recordedBy: user._id,
     course: data.courseId,
     ...Object.fromEntries(PROGRESS_FIELDS.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])),
   });
@@ -284,10 +294,10 @@ export async function updateQuranProgress(sheikh, data) {
 }
 
 /** Corrects an existing entry. */
-export async function correctQuranProgress(sheikh, progressId, data) {
+export async function correctQuranProgress(user, progressId, data) {
   const progress = await QuranProgress.findById(progressId);
   if (!progress) throw new AppError('Progress entry not found', 404);
-  await assertStudentAccess(sheikh, progress.student);
+  await assertProgressAccess(user, progress.student, progress.course);
   const before = snapshot(progress);
   progress.set(Object.fromEntries(PROGRESS_FIELDS.filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
   await progress.save();
@@ -321,14 +331,29 @@ async function isMemorized(studentId, surahNumber, from, to) {
   return merged.some((m) => m.from <= from && m.to >= to);
 }
 
-export async function planRevision(sheikh, data) {
-  await assertStudentAccess(sheikh, data.studentId);
+export async function planRevision(user, data) {
+  let responsibleSheikhId = user._id;
+  if (user.role === UserRole.ADMIN) {
+    if (!data.courseId) throw new AppError('Select the enrolled course for this revision', 400);
+    const enrollment = await Enrollment.findOne({
+      student: data.studentId,
+      course: data.courseId,
+      status: 'ACTIVE',
+    }).populate('classGroup', 'sheikh').lean();
+    if (!enrollment) throw new AppError('The Student is not actively enrolled in this course', 422);
+    responsibleSheikhId = enrollment.classGroup?.sheikh;
+    if (!responsibleSheikhId || !(await CourseAssignment.isAssigned(responsibleSheikhId, data.courseId))) {
+      throw new AppError('Assign a Sheikh to this Student class group before planning a revision', 422);
+    }
+  } else {
+    await assertProgressAccess(user, data.studentId, data.courseId);
+  }
   if (!(await isMemorized(data.studentId, data.surahNumber, data.fromAyah, data.toAyah))) {
     throw new AppError('Only previously memorized portions can be revised. Record the memorization progress first.', 422);
   }
   const revision = await RevisionRecord.create({
     student: data.studentId,
-    sheikh: sheikh._id,
+    sheikh: responsibleSheikhId,
     course: data.courseId,
     surahNumber: data.surahNumber,
     fromAyah: data.fromAyah,
@@ -348,10 +373,43 @@ export async function planRevision(sheikh, data) {
   return revision.toJSON();
 }
 
-export async function completeRevision(sheikh, revisionId, { quality, mistakesCount, tajweedRating, notes }) {
+export async function updateRevision(user, revisionId, data) {
   const revision = await RevisionRecord.findById(revisionId);
   if (!revision) throw new AppError('Revision not found', 404);
-  await assertStudentAccess(sheikh, revision.student);
+  await assertProgressAccess(user, revision.student, revision.course);
+  if (revision.status === RevisionStatus.COMPLETED) throw new AppError('Completed revisions cannot be changed', 409);
+
+  const before = snapshot(revision);
+  const next = Object.fromEntries(
+    ['surahNumber', 'fromAyah', 'toAyah', 'revisionType', 'dueDate', 'notes']
+      .filter((field) => data[field] !== undefined)
+      .map((field) => [field, data[field]]),
+  );
+  const surahNumber = next.surahNumber ?? revision.surahNumber;
+  const fromAyah = next.fromAyah ?? revision.fromAyah;
+  const toAyah = next.toAyah ?? revision.toAyah;
+  if (!(await isMemorized(revision.student, surahNumber, fromAyah, toAyah))) {
+    throw new AppError('Only previously memorized portions can be revised. Record the memorization progress first.', 422);
+  }
+  revision.set(next);
+  if (revision.status === RevisionStatus.MISSED && revision.dueDate > new Date()) revision.status = RevisionStatus.PLANNED;
+  await revision.save();
+
+  await notifyUser(revision.student, {
+    type: NotificationType.REVISION_DUE,
+    title: 'Revision plan updated',
+    message: `Your revision of ${revision.surahName} ${revision.fromAyah}-${revision.toAyah} is due ${formatLocal(revision.dueDate, env.schoolTimezone, 'dd LLL yyyy')}.`,
+    relatedModel: 'RevisionRecord',
+    relatedId: revision._id,
+  });
+  await recordAudit({ action: AuditAction.REVISION_CHANGED, entityType: AuditEntity.RevisionRecord, entityId: revision._id, before, after: revision });
+  return revision.toJSON();
+}
+
+export async function completeRevision(user, revisionId, { quality, mistakesCount, tajweedRating, notes }) {
+  const revision = await RevisionRecord.findById(revisionId);
+  if (!revision) throw new AppError('Revision not found', 404);
+  await assertProgressAccess(user, revision.student, revision.course);
   const before = snapshot(revision);
 
   await revision.complete({ quality, mistakesCount, tajweedRating, notes });
@@ -378,7 +436,12 @@ export async function listRevisions(user, { studentId, status, from, to, ...quer
   const filter = { student: studentId, ...dateRange('dueDate', from, to) };
   if (status) filter.status = status;
   const [items, total] = await Promise.all([
-    RevisionRecord.find(filter).sort({ dueDate: -1 }).skip(pg.skip).limit(pg.limit),
+    RevisionRecord.find(filter)
+      .sort({ dueDate: -1 })
+      .skip(pg.skip)
+      .limit(pg.limit)
+      .populate('sheikh', 'fullName')
+      .populate('course', 'title'),
     RevisionRecord.countDocuments(filter),
   ]);
   return paginated(items.map((r) => r.toJSON()), pg, total);

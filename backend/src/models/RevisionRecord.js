@@ -14,10 +14,11 @@ const { Schema } = mongoose;
 
 /**
  * ADDED FEATURE 1 - RevisionRecord: periodic revision (muraja'ah) of previously memorized portions.
- * A Sheikh PLANs a revision (dueDate) or logs a completed one; completing it computes a spaced
- * `nextRevisionDue`. `targetMet` (completed on/before dueDate with GOOD/EXCELLENT quality) triggers
+ * An authorized Sheikh or Admin plans a revision (dueDate) or logs a completed one; the `sheikh`
+ * reference remains the responsible Sheikh. Completing it computes a spaced `nextRevisionDue`.
+ * `targetMet` (completed on/before dueDate with GOOD/EXCELLENT quality) triggers
  * PointsTransaction (REVISION_TARGET) in the points service.
- * Relationship: Student 1 ◆— 0..* RevisionRecord, Sheikh 1 —records— 0..* RevisionRecord.
+ * Relationship: Student 1 ◆— 0..* RevisionRecord, Sheikh 1 —responsible for— 0..* RevisionRecord.
  * Service layer must verify the portion lies inside what the student has memorized (QuranProgress).
  */
 const revisionSchema = new Schema(

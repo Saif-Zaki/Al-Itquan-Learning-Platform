@@ -15,7 +15,7 @@ let tasks = [];
  * One Timer cycle (SD-20, FR-21):
  *  1. advance lecture statuses (SCHEDULED -> ONGOING -> COMPLETED)
  *  2. findUpcomingLectures(): lectures starting within REMINDER_MINUTES_BEFORE that were not reminded yet
- *  3. send every enrolled student and the Sheikh a REMINDER notification carrying the meeting link
+ *  3. send every enrolled student and the Sheikh a REMINDER notification without exposing the meeting link
  * Idempotent: lecture.reminderSentAt plus a per-recipient dedupeKey prevent double sending.
  */
 export async function runReminderCycle(now = new Date()) {
@@ -28,7 +28,7 @@ export async function runReminderCycle(now = new Date()) {
   const lectures = await OnlineLecture.findUpcoming(env.reminderMinutesBefore, now); // includes +googleMeetLink
   for (const lecture of lectures) {
     try {
-      const meetLink = lecture.googleMeetLink ?? (await lecture.generateMeetLink());
+      if (!lecture.googleMeetLink) await lecture.generateMeetLink();
       const { students, teachers } = await getGroupMemberIds(lecture.classGroup);
       const recipients = uniqueIds([...students, ...teachers]);
 
@@ -39,7 +39,7 @@ export async function runReminderCycle(now = new Date()) {
         {
           type: NotificationType.REMINDER,
           title: 'Lecture starting soon',
-          message: `"${lecture.topic}" starts in about ${minutes} minute(s) at ${startsLocal}. Join here: ${meetLink}`,
+          message: `"${lecture.topic}" starts in about ${minutes} minute(s) at ${startsLocal}. Open lecture details to join when the link is available.`,
           relatedModel: 'OnlineLecture',
           relatedId: lecture._id,
         },

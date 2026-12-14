@@ -198,8 +198,8 @@ function AuthPage({ mode, setRoute, onAuthed, resetToken, setResetToken }: { mod
 
 /* ───────────────────────── Dashboard (live data) ───────────────────────── */
 type Row = { key: string; title: string; sub?: string; badge?: string; lead?: string; actions?: { label: string; run: () => Promise<void> | void }[] };
-type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" | "attendance" | "announcements" };
-type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void; openLectureDetails: (lectureId: string) => void };
+type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "studentRecords" | "revisions" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" | "attendance" | "announcements" };
+type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void; openLectureDetails: (lectureId: string) => void; openRevisionProgress: () => void };
 
 const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.students ?? d?.history?.items ?? []);
 const fmtDate = (d?: string) => (d ? new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "");
@@ -253,19 +253,27 @@ const courseRows = (items: any[]): Row[] => items.map((c) => {
     badge: c.category?.replace(/_/g, " "),
   };
 });
-const notifRows = (items: any[], openLectureDetails?: (lectureId: string) => void): Row[] => items.map((n) => ({
-  key: n._id,
-  lead: n.isRead ? "•" : "●",
-  title: n.title,
-  sub: `${n.message} — ${fmtDate(n.sentAt ?? n.createdAt)}`,
-  badge: n.type,
-  actions: [
-    ...(n.relatedModel === "OnlineLecture" && n.relatedId && openLectureDetails
-      ? [{ label: "View lecture", run: () => openLectureDetails(n.relatedId) }]
-      : []),
-    ...(!n.isRead ? [{ label: "Mark read", run: async () => { await api("PATCH", `/notifications/${n._id}/read`, {}); } }] : []),
-  ],
-}));
+const notifRows = (items: any[], openLectureDetails?: (lectureId: string) => void, openRevisionProgress?: () => void): Row[] => items.map((n) => {
+  const message = n.relatedModel === "OnlineLecture"
+    ? n.message.replace(/https?:\/\/\S+/gi, "Open lecture details to join when the link is available.")
+    : n.message;
+  return {
+    key: n._id,
+    lead: n.isRead ? "•" : "●",
+    title: n.title,
+    sub: `${message} — ${fmtDate(n.sentAt ?? n.createdAt)}`,
+    badge: n.type,
+    actions: [
+      ...(n.relatedModel === "OnlineLecture" && n.relatedId && openLectureDetails
+        ? [{ label: "View lecture", run: () => openLectureDetails(n.relatedId) }]
+        : []),
+      ...(n.relatedModel === "RevisionRecord" && openRevisionProgress
+        ? [{ label: "View revision progress", run: openRevisionProgress }]
+        : []),
+      ...(!n.isRead ? [{ label: "Mark read", run: async () => { await api("PATCH", `/notifications/${n._id}/read`, {}); } }] : []),
+    ],
+  };
+});
 const annRows = (items: any[]): Row[] => items.map((a) => ({ key: a._id, lead: "📢", title: a.title, sub: `${a.content} — ${fmtDate(a.publishedAt ?? a.createdAt)}`, badge: a.targetAudience }));
 const upcoming = (c: Ctx) => get("/lectures", { upcoming: true, limit: 8 }).then((d) => lectureRows(c, list(d)));
 const sid = (c: Ctx) => (c.user.role === "PARENT" ? idOf(c.child) : idOf(c.user));
@@ -279,8 +287,9 @@ const sections: Record<Role, Section[]> = {
     { nav: "Lectures", icon: "play", custom: "lectures" },
     { nav: "Attendance", icon: "check", custom: "attendance" },
     { nav: "Quran progress", icon: "chart", custom: "progress" },
+    { nav: "Revision progress", icon: "book", custom: "revisions" },
     { nav: "Achievements", icon: "award", load: (c) => get(`/academic/points/${sid(c)}`).then((d: any) => [{ key: "bal", lead: "★", title: `${d.balance ?? 0} points`, sub: "Total balance" }, ...list(d.recent).map((p: any) => ({ key: p._id, lead: p.points > 0 ? `+${p.points}` : `${p.points}`, title: p.description ?? p.reason, sub: fmtDate(p.createdAt), badge: p.reason?.replace(/_/g, " ") }))]) },
-    { nav: "Messages", icon: "message", load: (c) => get("/notifications").then((d) => notifRows(list(d), c.openLectureDetails)) },
+    { nav: "Messages", icon: "message", load: (c) => get("/notifications").then((d) => notifRows(list(d), c.openLectureDetails, c.openRevisionProgress)) },
     { nav: "Announcements", icon: "bell", custom: "announcements" },
     { nav: "Linked parents", icon: "users", load: () => get("/auth/parents").then((d) => list(d).map((link: any) => { const parent = link.parent ?? link; return { key: idOf(parent), lead: nm(parent)[0] ?? "P", title: parent.fullName, sub: `${parent.email ?? ""}${parent.phone ? ` • ${parent.phone}` : ""}`, badge: link.relationType }; })) },
     { nav: "Profile & security", icon: "settings", custom: "settings" },
@@ -312,14 +321,9 @@ const sections: Record<Role, Section[]> = {
       }
       return out;
     } },
+    { nav: "Student progress", icon: "chart", custom: "studentRecords" },
     { nav: "Schedule", icon: "calendar", load: () => get("/schedules").then((d) => scheduleRows(list(d))) },
-    { nav: "Materials", icon: "file", load: async (c) => {
-      const out: Row[] = [];
-      for (const course of list(await get("/courses"))) for (const m of list(await get(`/materials/course/${course._id}`).catch(() => []))) {
-        out.push({ key: m._id, lead: "📄", title: m.title, sub: `${course.title} • ${m.fileName ?? ""}`, badge: m.fileType, actions: [{ label: "Open", run: () => openMaterial(m._id) }, { label: "Delete", run: async () => { if (confirm("Delete this material?")) { await api("DELETE", `/materials/${m._id}`); c.reload(); } } }] });
-      }
-      return out;
-    } },
+    { nav: "Materials", icon: "file", custom: "materials" },
     { nav: "Lectures", icon: "play", custom: "lectures" },
     { nav: "Attendance", icon: "check", load: (c) => get("/lectures", { limit: 15 }).then((d) => lectureRows(c, list(d))) },
     { nav: "Evaluations", icon: "chart", load: async () => [{ key: "tip", lead: "ℹ", title: "Evaluate from the Students tab", sub: "Choose a student and press Evaluate. Parents are notified automatically." }] },
@@ -328,6 +332,7 @@ const sections: Record<Role, Section[]> = {
   Admin: [
     { nav: "Overview", icon: "home", custom: "overview" },
     { nav: "Users", icon: "users", custom: "users" },
+    { nav: "Student progress", icon: "chart", custom: "studentRecords" },
     { nav: "Courses & groups", icon: "book", custom: "courses" },
     { nav: "Materials", icon: "file", custom: "materials" },
     { nav: "Enrollments", icon: "users", custom: "enrollments" },
@@ -410,7 +415,7 @@ function StudentMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
           key: material._id,
           lead: material.fileType?.[0] ?? "F",
           title: material.title,
-          sub: `${material.description ? `${material.description} • ` : ""}${material.fileType ?? ""}${material.uploadedAt ? ` • ${fmtDate(material.uploadedAt)}` : ""}`,
+          sub: `${material.description ? `${material.description} • ` : ""}${material.fileType ?? ""}${material.uploadedBy?.fullName ? ` • Uploaded by ${material.uploadedBy.fullName}` : " • Uploader unavailable"}${material.uploadedAt ? ` • ${fmtDate(material.uploadedAt)}` : ""}`,
           badge: material.fileType,
           actions: [{ label: material.isLink ? "Open" : "Download", run: () => openMaterial(material._id) }],
         }))} empty="No course materials match this view." flash={c.flash} reload={c.reload}/>}
@@ -474,10 +479,274 @@ function StudentProgressPanel({ c }: { c: Ctx }) {
           key: evaluation._id,
           lead: `${evaluation.score}/${evaluation.maxScore ?? 100}`,
           title: evaluation.title || evaluation.evaluationType?.replace(/_/g, " "),
-          sub: `${evaluation.course?.title ?? "Course"} • ${nm(evaluation.sheikh) ? `Sheikh ${nm(evaluation.sheikh)}` : ""}${evaluation.feedback ? ` • ${evaluation.feedback}` : ""}`,
+          sub: [evaluation.course?.title ?? "Course", nm(evaluation.sheikh), evaluation.feedback].filter(Boolean).join(" • "),
           badge: fmtDate(evaluation.evaluationDate),
         }))} empty="No academic evaluations have been recorded." flash={c.flash} reload={c.reload}/>}
     </Panel>
+  </>;
+}
+
+function StudentRevisionsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const studentId = idOf(c.user);
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const state = useLoad(() => get("/academic/revisions", {
+    studentId,
+    status: status || undefined,
+    page,
+    limit: 20,
+  }), [studentId, status, page, tick]);
+  const revisions: any[] = list(state.data);
+
+  return <>
+    <Panel title="Revision progress">
+      <div className="admin-toolbar">
+        <label>Status<select aria-label="Filter revisions by status" value={status} onChange={(event) => { setStatus(event.target.value); setPage(1); }}>
+          <option value="">All statuses</option>
+          <option value="PLANNED">Planned</option>
+          <option value="COMPLETED">Completed</option>
+          <option value="MISSED">Missed</option>
+        </select></label>
+      </div>
+      {state.loading ? <p className="empty-note">Loading revision progress…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <RowList rows={revisions.map((revision: any) => {
+          const overdue = revision.status === "PLANNED" && new Date(revision.dueDate).getTime() < Date.now();
+          const details = [
+            revision.revisionType === "SABQI" ? "Recent revision (Sabqi)" : "Long-term revision (Manzil)",
+            revision.course?.title,
+            nm(revision.sheikh) ? `Responsible teacher ${nm(revision.sheikh)}` : "",
+            revision.status === "COMPLETED" ? `Completed ${fmtDate(revision.completedAt)}` : `Due ${fmtDate(revision.dueDate)}`,
+            revision.status === "COMPLETED" ? `Quality ${revision.quality ?? "—"}` : "",
+            revision.status === "COMPLETED" ? `Mistakes ${revision.mistakesCount ?? 0}` : "",
+            revision.tajweedRating ? `Tajweed ${revision.tajweedRating}` : "",
+            revision.status === "COMPLETED" && revision.nextRevisionDue ? `Next revision ${fmtDate(revision.nextRevisionDue)}` : "",
+            revision.notes,
+          ].filter(Boolean).join(" • ");
+          return {
+            key: revision._id,
+            lead: `Ayah ${revision.fromAyah}–${revision.toAyah}`,
+            title: revision.surahName ?? `Surah ${revision.surahNumber}`,
+            sub: details,
+            badge: overdue ? "OVERDUE" : revision.status,
+          };
+        })} empty={status ? "No revisions match this status." : "Your Sheikh has not assigned any revisions yet."} flash={c.flash} reload={c.reload}/>}
+    </Panel>
+    {state.data?.pagination && state.data.pagination.totalPages > 1 &&
+      <AdminPager page={state.data.pagination.page} pages={state.data.pagination.totalPages} onChange={setPage}/>}
+  </>;
+}
+
+function StudentRecordsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [groupId, setGroupId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [progressEditing, setProgressEditing] = useState<any>(null);
+  const [revisionEditing, setRevisionEditing] = useState<any>(null);
+  const [completing, setCompleting] = useState<any>(null);
+  const [progressForm, setProgressForm] = useState({
+    surahNumber: "1",
+    fromAyah: "1",
+    toAyah: "1",
+    completedJuzCount: "0",
+    tajweedRating: "",
+    notes: "",
+    targetMet: false,
+  });
+  const [revisionForm, setRevisionForm] = useState({
+    surahNumber: "1",
+    fromAyah: "1",
+    toAyah: "1",
+    revisionType: "SABQI",
+    dueDate: "",
+    notes: "",
+  });
+  const [completionForm, setCompletionForm] = useState({
+    quality: "GOOD",
+    mistakesCount: "0",
+    tajweedRating: "",
+    notes: "",
+  });
+  const groupsState = useLoad(async () => {
+    const courses = list(await get("/courses", { limit: 100 }));
+    return courses.flatMap((course: any) => (course.groups ?? [])
+      .filter((group: any) => group.isActive !== false)
+      .map((group: any) => ({
+        ...group,
+        courseId: course._id,
+        courseTitle: course.title,
+      })));
+  }, [tick]);
+  const groups: any[] = groupsState.data ?? [];
+  useEffect(() => {
+    if (groups.length && !groups.some((group) => group._id === groupId)) setGroupId(groups[0]._id);
+  }, [groups, groupId]);
+  const rosterState = useLoad(() => groupId ? get(`/courses/groups/${groupId}/students`) : Promise.resolve(null), [groupId, tick]);
+  const students: any[] = rosterState.data?.students ?? [];
+  useEffect(() => {
+    if (students.length && !students.some((student) => idOf(student) === studentId)) setStudentId(idOf(students[0]));
+    if (!students.length && studentId) setStudentId("");
+  }, [students, studentId]);
+  const selectedGroup = groups.find((group) => group._id === groupId);
+  const progressState = useLoad(() => studentId ? get(`/academic/quran-progress/${studentId}`) : Promise.resolve(null), [studentId, tick]);
+  const revisionsState = useLoad(() => studentId ? get("/academic/revisions", { studentId, limit: 100 }) : Promise.resolve(null), [studentId, tick]);
+  const history: any[] = list(progressState.data?.history);
+  const revisions: any[] = list(revisionsState.data);
+
+  const startProgressEdit = (record: any) => {
+    setProgressEditing(record);
+    setProgressForm({
+      surahNumber: String(record.surahNumber),
+      fromAyah: String(record.fromAyah),
+      toAyah: String(record.toAyah),
+      completedJuzCount: String(record.completedJuzCount ?? 0),
+      tajweedRating: record.tajweedRating ?? "",
+      notes: record.notes ?? "",
+      targetMet: Boolean(record.targetMet),
+    });
+  };
+  const saveProgress = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!studentId) return;
+    const body = {
+      surahNumber: Number(progressForm.surahNumber),
+      fromAyah: Number(progressForm.fromAyah),
+      toAyah: Number(progressForm.toAyah),
+      completedJuzCount: Number(progressForm.completedJuzCount),
+      tajweedRating: progressForm.tajweedRating || undefined,
+      notes: progressForm.notes.trim() || undefined,
+      targetMet: progressForm.targetMet,
+      ...(!progressEditing ? { studentId, courseId: selectedGroup?.courseId } : {}),
+    };
+    try {
+      await api(progressEditing ? "PATCH" : "POST", progressEditing ? `/academic/quran-progress/${progressEditing._id}` : "/academic/quran-progress", body);
+      setProgressEditing(null);
+      setProgressForm({ surahNumber: "1", fromAyah: "1", toAyah: "1", completedJuzCount: "0", tajweedRating: "", notes: "", targetMet: false });
+      c.flash(progressEditing ? "Quran progress corrected" : "Quran progress recorded");
+      c.reload();
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not save Quran progress");
+    }
+  };
+  const planRevision = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!studentId || !selectedGroup) return;
+    try {
+      const body = {
+        surahNumber: Number(revisionForm.surahNumber),
+        fromAyah: Number(revisionForm.fromAyah),
+        toAyah: Number(revisionForm.toAyah),
+        revisionType: revisionForm.revisionType,
+        dueDate: new Date(`${revisionForm.dueDate}T12:00:00`).toISOString(),
+        notes: revisionForm.notes.trim() || undefined,
+        ...(!revisionEditing ? { studentId, courseId: selectedGroup.courseId } : {}),
+      };
+      await api(revisionEditing ? "PATCH" : "POST", revisionEditing ? `/academic/revisions/${revisionEditing._id}` : "/academic/revisions", body);
+      setRevisionEditing(null);
+      setRevisionForm((current) => ({ ...current, notes: "", dueDate: "" }));
+      c.flash(revisionEditing ? "Revision plan updated" : "Revision planned");
+      c.reload();
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not plan revision");
+    }
+  };
+  const completeRevision = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!completing) return;
+    try {
+      await post(`/academic/revisions/${completing._id}/complete`, {
+        quality: completionForm.quality,
+        mistakesCount: Number(completionForm.mistakesCount),
+        tajweedRating: completionForm.tajweedRating || undefined,
+        notes: completionForm.notes.trim() || undefined,
+      });
+      setCompleting(null);
+      setCompletionForm({ quality: "GOOD", mistakesCount: "0", tajweedRating: "", notes: "" });
+      c.flash("Revision completion recorded");
+      c.reload();
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not record revision completion");
+    }
+  };
+  const startRevisionEdit = (revision: any) => {
+    const due = new Date(revision.dueDate);
+    const dueDate = `${due.getFullYear()}-${String(due.getMonth() + 1).padStart(2, "0")}-${String(due.getDate()).padStart(2, "0")}`;
+    setRevisionEditing(revision);
+    setRevisionForm({
+      surahNumber: String(revision.surahNumber),
+      fromAyah: String(revision.fromAyah),
+      toAyah: String(revision.toAyah),
+      revisionType: revision.revisionType,
+      dueDate,
+      notes: revision.notes ?? "",
+    });
+  };
+
+  return <>
+    <Panel title="Select Student">
+      {groupsState.loading ? <p className="empty-note">Loading assigned class groups…</p> : groupsState.error ? <p className="form-msg form-error">{groupsState.error}</p> :
+        groups.length === 0 ? <p className="empty-note">No class groups are available.</p> :
+        <div className="admin-toolbar">
+          <label>Class group<select value={groupId} onChange={(event) => { setGroupId(event.target.value); setStudentId(""); }}><option value="">Choose a group</option>{groups.map((group) => <option key={group._id} value={group._id}>{group.courseTitle} — {group.groupName}</option>)}</select></label>
+          <label>Student<select value={studentId} onChange={(event) => setStudentId(event.target.value)} disabled={rosterState.loading || !students.length}><option value="">Choose a Student</option>{students.map((student) => <option key={idOf(student)} value={idOf(student)}>{student.fullName}</option>)}</select></label>
+          {rosterState.loading && <span className="empty-note">Loading enrolled Students…</span>}
+          {rosterState.error && <p className="form-msg form-error">{rosterState.error}</p>}
+        </div>}
+    </Panel>
+    {studentId && <>
+      <Panel title="Quran memorization progress">
+        {progressState.loading ? <p className="empty-note">Loading progress…</p> : progressState.error ? <p className="form-msg form-error">{progressState.error}</p> :
+          <p className="empty-note">{progressState.data?.current ? `${progressState.data.current.currentSurah ?? `Surah ${progressState.data.current.surahNumber}`} • Ayah ${progressState.data.current.fromAyah}–${progressState.data.current.toAyah} • ${progressState.data.current.completedJuzCount ?? 0} Juz complete` : "No progress has been recorded yet."}</p>}
+        <form className="inline-form admin-form admin-grid-form" onSubmit={saveProgress}>
+          <label>Surah number<input required type="number" min={1} max={114} value={progressForm.surahNumber} onChange={(event) => setProgressForm({ ...progressForm, surahNumber: event.target.value })}/></label>
+          <label>From ayah<input required type="number" min={1} max={286} value={progressForm.fromAyah} onChange={(event) => setProgressForm({ ...progressForm, fromAyah: event.target.value })}/></label>
+          <label>To ayah<input required type="number" min={1} max={286} value={progressForm.toAyah} onChange={(event) => setProgressForm({ ...progressForm, toAyah: event.target.value })}/></label>
+          <label>Completed Juz<input required type="number" min={0} max={30} step="0.01" value={progressForm.completedJuzCount} onChange={(event) => setProgressForm({ ...progressForm, completedJuzCount: event.target.value })}/></label>
+          <label>Tajweed rating<select value={progressForm.tajweedRating} onChange={(event) => setProgressForm({ ...progressForm, tajweedRating: event.target.value })}><option value="">Not rated</option>{["EXCELLENT", "GOOD", "FAIR", "NEEDS_IMPROVEMENT"].map((rating) => <option key={rating}>{rating}</option>)}</select></label>
+          <label>Notes<textarea maxLength={1000} value={progressForm.notes} onChange={(event) => setProgressForm({ ...progressForm, notes: event.target.value })}/></label>
+          <label><input type="checkbox" checked={progressForm.targetMet} onChange={(event) => setProgressForm({ ...progressForm, targetMet: event.target.checked })}/> Memorization target met</label>
+          <div className="admin-form-actions"><Button type="submit">{progressEditing ? "Save correction" : "Record progress"}</Button>{progressEditing && <Button variant="ghost" onClick={() => { setProgressEditing(null); setProgressForm({ surahNumber: "1", fromAyah: "1", toAyah: "1", completedJuzCount: "0", tajweedRating: "", notes: "", targetMet: false }); }}>Cancel</Button>}</div>
+        </form>
+        {progressState.loading ? null : progressState.error ? null :
+          <RowList rows={history.map((record) => ({
+            key: record._id,
+            lead: `Ayah ${record.fromAyah}–${record.toAyah}`,
+            title: record.currentSurah ?? `Surah ${record.surahNumber}`,
+            sub: `${record.completedJuzCount ?? 0} Juz${record.tajweedRating ? ` • Tajweed ${record.tajweedRating}` : ""}${record.notes ? ` • ${record.notes}` : ""}`,
+            badge: fmtDate(record.updatedAt ?? record.createdAt),
+            actions: [{ label: "Edit", run: () => startProgressEdit(record) }],
+          }))} empty="No Quran progress history." flash={c.flash} reload={c.reload}/>}
+      </Panel>
+      <Panel title="Revision plans and history">
+        <form className="inline-form admin-form admin-grid-form" onSubmit={planRevision}>
+          <label>Surah number<input required type="number" min={1} max={114} value={revisionForm.surahNumber} onChange={(event) => setRevisionForm({ ...revisionForm, surahNumber: event.target.value })}/></label>
+          <label>From ayah<input required type="number" min={1} max={286} value={revisionForm.fromAyah} onChange={(event) => setRevisionForm({ ...revisionForm, fromAyah: event.target.value })}/></label>
+          <label>To ayah<input required type="number" min={1} max={286} value={revisionForm.toAyah} onChange={(event) => setRevisionForm({ ...revisionForm, toAyah: event.target.value })}/></label>
+          <label>Revision type<select value={revisionForm.revisionType} onChange={(event) => setRevisionForm({ ...revisionForm, revisionType: event.target.value })}><option value="SABQI">Recent (Sabqi)</option><option value="MANZIL">Long-term (Manzil)</option></select></label>
+          <label>Due date<input required type="date" value={revisionForm.dueDate} onChange={(event) => setRevisionForm({ ...revisionForm, dueDate: event.target.value })}/></label>
+          <label>Notes<textarea maxLength={1000} value={revisionForm.notes} onChange={(event) => setRevisionForm({ ...revisionForm, notes: event.target.value })}/></label>
+          <div className="admin-form-actions"><Button type="submit">{revisionEditing ? "Update plan" : "Plan revision"}</Button>{revisionEditing && <Button variant="ghost" onClick={() => { setRevisionEditing(null); setRevisionForm({ surahNumber: "1", fromAyah: "1", toAyah: "1", revisionType: "SABQI", dueDate: "", notes: "" }); }}>Cancel</Button>}</div>
+        </form>
+        {revisionsState.loading ? <p className="empty-note">Loading revisions…</p> : revisionsState.error ? <p className="form-msg form-error">{revisionsState.error}</p> :
+          <RowList rows={revisions.map((revision) => ({
+            key: revision._id,
+            lead: `Ayah ${revision.fromAyah}–${revision.toAyah}`,
+            title: revision.surahName ?? `Surah ${revision.surahNumber}`,
+            sub: `${revision.revisionType} • Due ${fmtDate(revision.dueDate)}${revision.status === "COMPLETED" ? ` • ${revision.quality} • ${revision.mistakesCount ?? 0} mistakes` : ""}`,
+            badge: revision.status,
+            actions: revision.status !== "COMPLETED" ? [
+              { label: "Edit plan", run: () => startRevisionEdit(revision) },
+              { label: "Record completion", run: () => { setCompleting(revision); setCompletionForm({ quality: "GOOD", mistakesCount: "0", tajweedRating: revision.tajweedRating ?? "", notes: "" }); } },
+            ] : [],
+          }))} empty="No revision records for this Student." flash={c.flash} reload={c.reload}/>}
+        {completing && <form className="inline-form admin-form admin-grid-form" onSubmit={completeRevision}>
+          <h4>Complete {completing.surahName ?? `Surah ${completing.surahNumber}`} revision</h4>
+          <label>Quality<select required value={completionForm.quality} onChange={(event) => setCompletionForm({ ...completionForm, quality: event.target.value })}>{["EXCELLENT", "GOOD", "FAIR", "WEAK"].map((quality) => <option key={quality}>{quality}</option>)}</select></label>
+          <label>Mistakes<input required type="number" min={0} step={1} value={completionForm.mistakesCount} onChange={(event) => setCompletionForm({ ...completionForm, mistakesCount: event.target.value })}/></label>
+          <label>Tajweed rating<select value={completionForm.tajweedRating} onChange={(event) => setCompletionForm({ ...completionForm, tajweedRating: event.target.value })}><option value="">Not rated</option>{["EXCELLENT", "GOOD", "FAIR", "NEEDS_IMPROVEMENT"].map((rating) => <option key={rating}>{rating}</option>)}</select></label>
+          <label>Notes<textarea maxLength={1000} value={completionForm.notes} onChange={(event) => setCompletionForm({ ...completionForm, notes: event.target.value })}/></label>
+          <div className="admin-form-actions"><Button type="submit">Save completion</Button><Button variant="ghost" onClick={() => setCompleting(null)}>Cancel</Button></div>
+        </form>}
+      </Panel>
+    </>}
   </>;
 }
 
@@ -859,22 +1128,40 @@ function AdminCoursesPanel({ c, tick }: { c: Ctx; tick: number }) {
   </>;
 }
 
-function AdminMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
+function MaterialsManagementPanel({ c, tick }: { c: Ctx; tick: number }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [editing, setEditing] = useState<any>(null);
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
+  const [courseId, setCourseId] = useState("");
+  const [uploadTitle, setUploadTitle] = useState("");
+  const [uploadDescription, setUploadDescription] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [file, setFile] = useState<File | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [fileInputKey, setFileInputKey] = useState(0);
   const state = useLoad(async () => {
     const courseData = await get("/courses", { limit: 100 });
-    const courses: any[] = courseData.items ?? [];
+    const courses: any[] = list(courseData);
     const materialLists = await Promise.all(courses.map(async (course) => ({
+      courseId: course._id,
       courseTitle: course.title,
       materials: list(await get(`/materials/course/${course._id}`)),
     })));
-    return materialLists.flatMap(({ courseTitle, materials }) => materials.map((material: any) => ({ ...material, courseTitle })));
+    return {
+      courses,
+      materials: materialLists.flatMap(({ courseId: materialCourseId, courseTitle, materials }) =>
+        materials.map((material: any) => ({ ...material, courseId: materialCourseId, courseTitle })),
+      ),
+    };
   }, [tick]);
-  const all: any[] = state.data ?? [];
+  const courses: any[] = state.data?.courses ?? [];
+  const all: any[] = state.data?.materials ?? [];
+  useEffect(() => {
+    if (courses.length && !courses.some((course) => course._id === courseId)) setCourseId(courses[0]._id);
+  }, [courses, courseId]);
+  const isAdmin = c.user.role === "ADMIN";
   const matching = all.filter((material) => `${material.title ?? ""} ${material.description ?? ""} ${material.courseTitle ?? ""} ${material.fileType ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
   const shown = matching.slice((page - 1) * 20, page * 20);
   const beginEdit = (material: any) => {
@@ -891,15 +1178,52 @@ function AdminMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
       c.reload();
     } catch (error) { c.flash(error instanceof Error ? error.message : "Could not update material"); }
   };
+  const upload = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!courseId) return c.flash("Choose a course first");
+    if (!file && !linkUrl.trim()) return c.flash("Choose a file or enter a material link");
+    setUploading(true);
+    try {
+      const body = new FormData();
+      body.append("title", uploadTitle.trim());
+      if (uploadDescription.trim()) body.append("description", uploadDescription.trim());
+      if (file) body.append("file", file);
+      else body.append("linkUrl", linkUrl.trim());
+      await api("POST", `/materials/course/${courseId}`, body);
+      setUploadTitle("");
+      setUploadDescription("");
+      setLinkUrl("");
+      setFile(null);
+      setFileInputKey((key) => key + 1);
+      c.flash("Course material uploaded");
+      c.reload();
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not upload material");
+    } finally {
+      setUploading(false);
+    }
+  };
   return <>
     <Panel title="Course materials">
+      <form className="inline-form admin-form admin-grid-form" onSubmit={upload}>
+        <label>Course<select required value={courseId} onChange={(e) => setCourseId(e.target.value)}><option value="">Choose a course</option>{courses.map((course) => <option key={course._id} value={course._id}>{course.title}</option>)}</select></label>
+        <label>Title<input required minLength={2} maxLength={200} value={uploadTitle} onChange={(e) => setUploadTitle(e.target.value)}/></label>
+        <label>Description<textarea maxLength={2000} value={uploadDescription} onChange={(e) => setUploadDescription(e.target.value)}/></label>
+        <label>File<input key={fileInputKey} type="file" accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.jpg,.jpeg,.png,.webp,.mp3,.m4a,.wav,.ogg,.mp4,.webm" onChange={(e) => { setFile(e.target.files?.[0] ?? null); if (e.target.files?.[0]) setLinkUrl(""); }}/></label>
+        <label>Or material link<input type="url" maxLength={2000} value={linkUrl} onChange={(e) => { setLinkUrl(e.target.value); if (e.target.value) { setFile(null); setFileInputKey((key) => key + 1); } }}/></label>
+        <div className="admin-form-actions"><Button type="submit" disabled={uploading || !courses.length}>{uploading ? "Uploading…" : "Upload material"}</Button></div>
+      </form>
+      {!courses.length && !state.loading && <p className="empty-note">No courses are available for material uploads.</p>}
       <div className="admin-toolbar"><input aria-label="Search materials" placeholder="Search title, course, or type" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/></div>
       {state.loading ? <p className="empty-note">Loading course materials…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
-        <><RowList rows={shown.map((material) => ({ key: material._id, lead: "FILE", title: material.title, sub: `${material.courseTitle} • ${material.fileName ?? material.fileUrl ?? ""}`, badge: material.fileType, actions: [
-          { label: "Open", run: () => openMaterial(material._id) },
-          { label: "Edit", run: () => beginEdit(material) },
-          { label: "Delete", run: async () => { if (!confirm(`Delete material "${material.title}"?`)) return; await api("DELETE", `/materials/${material._id}`); c.flash("Material deleted"); } },
-        ] }))} empty="No course materials match this search." flash={c.flash} reload={c.reload}/>{matching.length > 0 && <AdminPager page={page} pages={Math.max(1, Math.ceil(matching.length / 20))} onChange={setPage}/>}</>}
+        <><RowList rows={shown.map((material) => {
+          const canManage = isAdmin || idOf(material.uploadedBy) === idOf(c.user);
+          return { key: material._id, lead: "FILE", title: material.title, sub: `${material.courseTitle} • ${material.fileName ?? material.fileUrl ?? ""}${material.uploadedBy?.fullName ? ` • Uploaded by ${material.uploadedBy.fullName}` : ""}`, badge: material.fileType, actions: [
+            { label: "Open", run: () => openMaterial(material._id) },
+            ...(canManage ? [{ label: "Edit", run: () => beginEdit(material) }] : []),
+            ...(canManage ? [{ label: "Delete", run: async () => { if (!confirm(`Delete material "${material.title}"?`)) return; await api("DELETE", `/materials/${material._id}`); c.flash("Material deleted"); } }] : []),
+          ] };
+        })} empty="No course materials match this search." flash={c.flash} reload={c.reload}/>{matching.length > 0 && <AdminPager page={page} pages={Math.max(1, Math.ceil(matching.length / 20))} onChange={setPage}/>}</>}
     </Panel>
     {editing && <Panel title="Edit course material"><form className="inline-form admin-form" onSubmit={save}>
       <label>Title<input required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}/></label>
@@ -907,6 +1231,10 @@ function AdminMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
       <div className="admin-form-actions"><Button type="submit">Save material</Button><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
     </form></Panel>}
   </>;
+}
+
+function AdminMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  return <MaterialsManagementPanel c={c} tick={tick}/>;
 }
 
 function AdminEnrollmentsPanel({ c, tick }: { c: Ctx; tick: number }) {
@@ -1296,7 +1624,15 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
   useEffect(() => { if (user.role === "PARENT") get("/auth/children").then((d) => { const l = list(d); setChildren(l); setChildId((id) => id || idOf(l[0]?.student ?? l[0]) || ""); }).catch(() => {}); }, [idOf(user), tick]);
   useEffect(() => { get("/notifications/unread-count").then((d: any) => setUnread(d?.count ?? 0)).catch(() => {}); }, [tick, nav]);
   const child = children.map((x) => x.student ?? x).find((s) => idOf(s) === childId);
-  const ctx: Ctx = { user, child, reload, flash, openAttendance: setAttLecture, openLectureDetails: setLectureDetailsId };
+  const ctx: Ctx = {
+    user,
+    child,
+    reload,
+    flash,
+    openAttendance: setAttLecture,
+    openLectureDetails: setLectureDetailsId,
+    openRevisionProgress: () => setNav("Revision progress"),
+  };
   const section = navItems.find((x) => x.nav === nav) ?? navItems[0];
   const data = useLoad(() => (section.load ? section.load(ctx) : Promise.resolve([] as Row[])), [nav, tick, childId, idOf(user)]);
   const today = new Date().toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
@@ -1316,8 +1652,10 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
         {toast && <p className="form-msg form-ok toast" role="status">{toast}</p>}
         {section.custom === "overview" ? <Overview c={ctx} setNav={setNav}/> :
          role === "Student" && section.custom === "progress" ? <StudentProgressPanel c={ctx}/> :
+         role === "Student" && section.custom === "revisions" ? <StudentRevisionsPanel c={ctx} tick={tick}/> :
          section.custom === "progress" ? <ProgressPanel studentId={role === "Parent" ? childId : idOf(user)}/> :
          section.custom === "announce" && role === "Admin" ? <AnnouncePanel flash={flash}/> :
+         (role === "Admin" || role === "Sheikh") && section.custom === "studentRecords" ? <StudentRecordsPanel c={ctx} tick={tick}/> :
          role === "Student" && section.custom === "materials" ? <StudentMaterialsPanel c={ctx} tick={tick}/> :
          role === "Student" && section.custom === "attendance" ? <StudentAttendancePanel c={ctx}/> :
          role === "Student" && section.custom === "lectures" ? <StudentLecturesPanel c={ctx} tick={tick}/> :
@@ -1330,6 +1668,7 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
          role === "Admin" && section.custom === "enrollments" ? <AdminEnrollmentsPanel c={ctx} tick={tick}/> :
          role === "Admin" && section.custom === "schedules" ? <AdminSchedulesPanel c={ctx} tick={tick}/> :
          role === "Admin" && section.custom === "lectures" ? <AdminLecturesPanel c={ctx} tick={tick}/> :
+         role === "Sheikh" && section.custom === "materials" ? <MaterialsManagementPanel c={ctx} tick={tick}/> :
          role === "Sheikh" && section.custom === "lectures" ? <SheikhLecturesPanel c={ctx} tick={tick}/> :
          <Panel title={nav}>
            {needsChild ? <p className="empty-note">Link a child account first.</p> : data.loading ? <p className="empty-note">Loading…</p> : data.error ? <p className="form-error">{data.error}</p> :

@@ -14,7 +14,7 @@ const { Schema } = mongoose;
 const quranProgressSchema = new Schema(
   {
     student: { type: Schema.Types.ObjectId, ref: 'User', required: true },
-    recordedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Sheikh
+    recordedBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // User who recorded the progress
     course: { type: Schema.Types.ObjectId, ref: 'Course' },
     surahNumber: { type: Number, required: [true, 'Surah number is required'], min: 1, max: 114, validate: { validator: Number.isInteger, message: 'Surah number must be a whole number' } },
     currentSurah: { type: String, trim: true }, // derived

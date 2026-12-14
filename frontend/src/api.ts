@@ -18,12 +18,13 @@ type Query = Record<string, string | number | boolean | undefined | null>;
 export async function api<T = any>(method: string, path: string, body?: unknown, query?: Query): Promise<T> {
   const qs = query ? "?" + new URLSearchParams(Object.entries(query).filter(([, v]) => v !== undefined && v !== null && v !== "").map(([k, v]) => [k, String(v)])).toString() : "";
   const token = tokenStore.get();
+  const isFormData = body instanceof FormData;
   let res: Response;
   try {
     res = await fetch(`${BASE}${path}${qs}`, {
       method,
-      headers: { ...(body ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      headers: { ...(body && !isFormData ? { "Content-Type": "application/json" } : {}), ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      body: body ? (isFormData ? body : JSON.stringify(body)) : undefined,
     });
   } catch {
     throw new ApiError("Cannot reach the server. Is the backend running?", 0);

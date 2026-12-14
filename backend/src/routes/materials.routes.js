@@ -17,7 +17,7 @@ const uploadBody = z.object({
 });
 
 router.get('/course/:courseId', validate({ params: idParam('courseId') }), c.list); // FR-15 (service checks enrollment/assignment)
-router.post('/course/:courseId', authorize('Sheikh'), validate({ params: idParam('courseId') }), uploadMaterialFile, validate({ body: uploadBody }), c.upload); // FR-14
+router.post('/course/:courseId', authorize('Sheikh', 'Admin'), validate({ params: idParam('courseId') }), uploadMaterialFile, validate({ body: uploadBody }), c.upload); // FR-14
 router.patch('/:id', authorize('Sheikh', 'Admin'), validate({ params: idParam(), body: z.object({ title: str(2, 200).optional(), description: z.string().trim().max(2000).optional() }) }), c.update);
 router.delete('/:id', authorize('Sheikh', 'Admin'), validate({ params: idParam() }), c.remove);
 router.get('/:id/download', validate({ params: idParam() }), c.download);

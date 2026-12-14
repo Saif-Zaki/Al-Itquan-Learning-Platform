@@ -15,6 +15,7 @@ export const correctQuranProgress = asyncHandler(async (req, res) => sendSuccess
 
 export const listRevisions = asyncHandler(async (req, res) => sendSuccess(res, await academic.listRevisions(req.user, req.query)));
 export const planRevision = asyncHandler(async (req, res) => sendCreated(res, await academic.planRevision(req.user, req.body), 'Revision planned'));
+export const updateRevision = asyncHandler(async (req, res) => sendSuccess(res, await academic.updateRevision(req.user, req.params.id, req.body), 'Revision updated'));
 export const completeRevision = asyncHandler(async (req, res) => sendSuccess(res, await academic.completeRevision(req.user, req.params.id, req.body), 'Revision completed'));
 
 export const getPoints = asyncHandler(async (req, res) => sendSuccess(res, await academic.getPoints(req.user, req.params.studentId)));

@@ -51,8 +51,8 @@ const progressFields = {
   targetMet: z.boolean().optional(),
 };
 router.get('/quran-progress/:studentId', validate({ params: idParam('studentId'), query: z.object(paging) }), studentParam, c.getQuranProgress);
-router.post('/quran-progress', authorize('Sheikh'), validate({ body: z.object({ studentId: objectId, courseId: objectId.optional(), ...progressFields }) }), c.recordQuranProgress);
-router.patch('/quran-progress/:id', authorize('Sheikh'), validate({ params: idParam(), body: z.object(progressFields).partial() }), c.correctQuranProgress);
+router.post('/quran-progress', authorize('Sheikh', 'Admin'), validate({ body: z.object({ studentId: objectId, courseId: objectId.optional(), ...progressFields }) }), c.recordQuranProgress);
+router.patch('/quran-progress/:id', authorize('Sheikh', 'Admin'), validate({ params: idParam(), body: z.object(progressFields).partial() }), c.correctQuranProgress);
 
 // ---- revision ----
 router.get(
@@ -63,13 +63,26 @@ router.get(
 );
 router.post(
   '/revisions',
-  authorize('Sheikh'),
+  authorize('Sheikh', 'Admin'),
   validate({ body: z.object({ studentId: objectId, courseId: objectId.optional(), surahNumber: progressFields.surahNumber, fromAyah: ayah, toAyah: ayah, revisionType: z.enum(enums.REVISION_TYPES), dueDate: date, notes: z.string().trim().max(1000).optional() }) }),
   c.planRevision,
 );
+router.patch(
+  '/revisions/:id',
+  authorize('Sheikh', 'Admin'),
+  validate({ params: idParam(), body: z.object({
+    surahNumber: progressFields.surahNumber.optional(),
+    fromAyah: ayah.optional(),
+    toAyah: ayah.optional(),
+    revisionType: z.enum(enums.REVISION_TYPES).optional(),
+    dueDate: date.optional(),
+    notes: z.string().trim().max(1000).optional(),
+  }).refine((body) => Object.keys(body).length > 0, 'At least one revision field is required') }),
+  c.updateRevision,
+);
 router.post(
   '/revisions/:id/complete',
-  authorize('Sheikh'),
+  authorize('Sheikh', 'Admin'),
   validate({ params: idParam(), body: z.object({ quality: z.enum(enums.REVISION_QUALITIES), mistakesCount: z.coerce.number().int().min(0).optional(), tajweedRating: z.enum(enums.TAJWEED_RATINGS).optional(), notes: z.string().trim().max(1000).optional() }) }),
   c.completeRevision,
 );
