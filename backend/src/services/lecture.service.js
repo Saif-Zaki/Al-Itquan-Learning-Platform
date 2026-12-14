@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { google } from 'googleapis';
 import env from '../config/env.js';
 import AppError from '../utils/AppError.js';
-import { toBool } from '../utils/helpers.js';
+import { escapeRegex, toBool } from '../utils/helpers.js';
 import { parsePagination, paginated } from '../utils/response.js';
 import { formatLocal } from '../utils/time.js';
 import { OnlineLecture, ClassGroup } from '../models/index.js';
@@ -164,6 +164,7 @@ export async function listLectures(user, query = {}) {
   if (groupIds) filter.classGroup = { $in: groupIds };
   if (query.classGroupId) filter.classGroup = groupIds ? { $in: groupIds.filter((id) => String(id) === String(query.classGroupId)) } : query.classGroupId;
   if (query.status) filter.status = query.status;
+  if (query.search) filter.topic = { $regex: escapeRegex(query.search), $options: 'i' };
   if (query.from || query.to) {
     filter.startsAt = {};
     if (query.from) filter.startsAt.$gte = new Date(query.from);

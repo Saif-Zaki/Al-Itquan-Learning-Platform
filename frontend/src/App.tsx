@@ -35,8 +35,8 @@ function Logo({ light = false }: { light?: boolean }) {
   </button>;
 }
 
-const Button = ({ children, variant = "primary", onClick, type = "button" }: { children: React.ReactNode; variant?: string; onClick?: () => void; type?: "button" | "submit" }) =>
-  <button className={`btn btn-${variant}`} onClick={onClick} type={type}>{children}</button>;
+const Button = ({ children, variant = "primary", onClick, type = "button", disabled = false }: { children: React.ReactNode; variant?: string; onClick?: () => void; type?: "button" | "submit"; disabled?: boolean }) =>
+  <button className={`btn btn-${variant}`} onClick={onClick} type={type} disabled={disabled}>{children}</button>;
 
 function Navbar({ setRoute, arabic, setArabic }: { setRoute: (r: Route) => void; arabic: boolean; setArabic: (v: boolean) => void }) {
   const [open, setOpen] = useState(false);
@@ -198,7 +198,7 @@ function AuthPage({ mode, setRoute, onAuthed, resetToken, setResetToken }: { mod
 
 /* ───────────────────────── Dashboard (live data) ───────────────────────── */
 type Row = { key: string; title: string; sub?: string; badge?: string; lead?: string; actions?: { label: string; run: () => Promise<void> | void }[] };
-type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" };
+type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" };
 type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void };
 
 const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.students ?? d?.history?.items ?? []);
@@ -291,17 +291,19 @@ const sections: Record<Role, Section[]> = {
   ],
   Admin: [
     { nav: "Overview", icon: "home", custom: "overview" },
-    { nav: "Users", icon: "users", load: (c) => get("/users", { limit: 30 }).then((d) => list(d).map((u: any) => ({ key: u._id, lead: u.role[0], title: u.fullName, sub: u.email, badge: `${u.role}${u.isActive ? "" : " • INACTIVE"}`, actions: u._id === c.user._id ? [] : [{ label: u.isActive ? "Deactivate" : "Activate", run: async () => { await api("PATCH", `/users/${u._id}/status`, { isActive: !u.isActive }); c.reload(); } }] }))) },
-    { nav: "Courses & groups", icon: "book", load: () => get("/courses").then((d) => courseRows(list(d))) },
-    { nav: "Schedules", icon: "calendar", load: () => get("/schedules").then((d) => scheduleRows(list(d))) },
-    { nav: "Lectures", icon: "play", load: (c) => get("/lectures", { limit: 20 }).then((d) => lectureRows(c, list(d))) },
+    { nav: "Users", icon: "users", custom: "users" },
+    { nav: "Courses & groups", icon: "book", custom: "courses" },
+    { nav: "Materials", icon: "file", custom: "materials" },
+    { nav: "Enrollments", icon: "users", custom: "enrollments" },
+    { nav: "Schedules", icon: "calendar", custom: "schedules" },
+    { nav: "Lectures", icon: "play", custom: "lectures" },
     { nav: "Announcements", icon: "bell", custom: "announce" },
     { nav: "Reports", icon: "chart", custom: "overview" },
-    { nav: "Settings", icon: "settings", custom: "overview" },
+    { nav: "Settings", icon: "settings", custom: "settings" },
   ],
 };
 
-function Panel({title,action,children}:{title:string;action?:string;children:React.ReactNode}) {return <section className="panel"><div className="panel-title"><h3>{title}</h3>{action&&<button>{action} <Icon name="arrow" size={14}/></button>}</div>{children}</section>}
+function Panel({title,action,onAction,children}:{title:string;action?:string;onAction?:()=>void;children:React.ReactNode}) {return <section className="panel"><div className="panel-title"><h3>{title}</h3>{action&&onAction&&<button onClick={onAction}>{action} <Icon name="arrow" size={14}/></button>}</div>{children}</section>}
 
 function useLoad<T>(fn: () => Promise<T>, deps: unknown[]) {
   const [state, setState] = useState<{ data?: T; error?: string; loading: boolean }>({ loading: true });
@@ -347,15 +349,487 @@ function ProgressPanel({ studentId }: { studentId?: string }) {
 
 function AnnouncePanel({ flash }: { flash: (m: string) => void }) {
   const [n, setN] = useState(0);
+  const [page, setPage] = useState(1);
   const [form, setForm] = useState({ title: "", content: "", targetAudience: "ALL" });
-  const s = useLoad(() => get("/notifications/announcements").then((d) => annRows(list(d))), [n]);
-  const send = async (e: React.FormEvent) => { e.preventDefault(); try { await post("/notifications/announcements", form); setForm({ title: "", content: "", targetAudience: "ALL" }); flash("Announcement sent"); setN(n + 1); } catch (err) { flash(err instanceof Error ? err.message : "Failed"); } };
+  const s = useLoad(() => get("/notifications/announcements", { page, limit: 20 }).then((d) => ({
+    ...d,
+    items: list(d).map((a: any) => ({
+    key: a._id,
+    lead: "📢",
+    title: a.title,
+    sub: `${a.content} — ${fmtDate(a.publishedAt ?? a.createdAt)}`,
+    badge: a.targetAudience,
+    actions: [{ label: "Delete", run: async () => {
+      if (!confirm("Delete this announcement and its related notifications?")) return;
+      await api("DELETE", `/notifications/announcements/${a._id}`);
+      setN((value) => value + 1);
+      flash("Announcement deleted");
+    } }],
+  })),
+  })), [n, page]);
+  const send = async (e: React.FormEvent) => { e.preventDefault(); try { const result = await post<{ recipients: number }>("/notifications/announcements", form); setForm({ title: "", content: "", targetAudience: "ALL" }); flash(`Announcement sent to ${result.recipients} recipients`); setN((value) => value + 1); } catch (err) { flash(err instanceof Error ? err.message : "Failed to send announcement"); } };
   return <><Panel title="New announcement"><form className="inline-form" onSubmit={send}>
     <input required minLength={2} placeholder="Title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/>
     <textarea required minLength={2} placeholder="Message" value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })}/>
     <select value={form.targetAudience} onChange={(e) => setForm({ ...form, targetAudience: e.target.value })}>{["ALL", "STUDENTS", "SHEIKHS", "PARENTS"].map((a) => <option key={a}>{a}</option>)}</select>
     <Button type="submit">Send announcement</Button></form></Panel>
-    <Panel title="Recent announcements">{s.loading ? <p className="empty-note">Loading…</p> : <RowList rows={s.data ?? []} empty="No announcements yet." flash={flash} reload={() => setN(n + 1)}/>}</Panel></>;
+    <Panel title="Recent announcements">{s.loading ? <p className="empty-note">Loading…</p> : s.error ? <p className="form-msg form-error">{s.error}</p> : <><RowList rows={s.data?.items ?? []} empty="No announcements yet." flash={flash} reload={() => setN((value) => value + 1)}/>{s.data?.pagination && <AdminPager page={s.data.pagination.page} pages={s.data.pagination.totalPages} onChange={setPage}/>}</>}</Panel></>;
+}
+
+function AdminPager({ page, pages, onChange }: { page: number; pages: number; onChange: (page: number) => void }) {
+  return <div className="admin-pager"><button disabled={page <= 1} onClick={() => onChange(page - 1)}>Previous</button><span>Page {page} of {pages}</span><button disabled={page >= pages} onClick={() => onChange(page + 1)}>Next</button></div>;
+}
+
+function AdminSettingsPanel({ user, flash }: { user: User; flash: (m: string) => void }) {
+  const profile = useLoad(() => get<User>("/auth/me"), [user._id]);
+  const [name, setName] = useState(user.fullName);
+  const [phone, setPhone] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  useEffect(() => {
+    if (profile.data) {
+      setName(profile.data.fullName ?? "");
+      setPhone(profile.data.phone ?? "");
+    }
+  }, [profile.data]);
+
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSavingProfile(true);
+    try {
+      const updated = await api<User>("PATCH", "/auth/me", { fullName: name.trim(), phone: phone.trim() });
+      setName(updated.fullName);
+      flash("Profile updated");
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "Could not update profile");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+  const savePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (newPassword !== confirmPassword) {
+      flash("New passwords do not match");
+      return;
+    }
+    setSavingPassword(true);
+    try {
+      await post("/auth/change-password", { currentPassword, newPassword });
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      flash("Password changed");
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "Could not change password");
+    } finally {
+      setSavingPassword(false);
+    }
+  };
+
+  return <>
+    <Panel title="Account profile">
+      {profile.loading ? <p className="empty-note">Loading account settings…</p> : profile.error ? <p className="form-msg form-error" role="alert">{profile.error}</p> : !profile.data ? <p className="empty-note">No account profile information was returned.</p> :
+        <form className="inline-form admin-form" onSubmit={saveProfile}>
+          <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)}/></label>
+          <label>Email address<input disabled value={profile.data?.email ?? user.email}/></label>
+          <label>Phone<input maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)}/></label>
+          <Button type="submit">{savingProfile ? "Saving…" : "Save profile"}</Button>
+        </form>}
+    </Panel>
+    <Panel title="Change password">
+      <form className="inline-form admin-form" onSubmit={savePassword}>
+        <label>Current password<input required type="password" autoComplete="current-password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}/></label>
+        <label>New password<input required minLength={8} type="password" autoComplete="new-password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}/></label>
+        <label>Confirm new password<input required minLength={8} type="password" autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}/></label>
+        <Button type="submit">{savingPassword ? "Saving…" : "Change password"}</Button>
+      </form>
+    </Panel>
+  </>;
+}
+
+function AdminUsersPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [role, setRole] = useState("");
+  const [active, setActive] = useState("");
+  const [editing, setEditing] = useState<any>(null);
+  const [form, setForm] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState(false);
+  const s = useLoad(() => get("/users", { page, limit: 20, search: search || undefined, role: role || undefined, isActive: active || undefined }), [page, search, role, active, tick]);
+  const set = (key: string, value: string) => setForm((current) => ({ ...current, [key]: value }));
+  const begin = async (id?: string) => {
+    try {
+      const record = id ? await get<any>(`/users/${id}`) : null;
+      setEditing(record ?? {});
+      setForm(record ? {
+        fullName: record.fullName ?? "", email: record.email ?? "", phone: record.phone ?? "", role: record.role ?? "STUDENT",
+        currentSemester: record.currentSemester ?? "", memorizationLevel: record.memorizationLevel ?? "BEGINNER",
+        dateOfBirth: record.dateOfBirth ? new Date(record.dateOfBirth).toISOString().slice(0, 10) : "",
+        qualification: record.qualification ?? "", specialization: record.specialization ?? "", ijazahDetails: record.ijazahDetails ?? "",
+        relationType: record.relationType ?? "GUARDIAN", adminLevel: record.adminLevel ?? "STANDARD", password: "",
+      } : { fullName: "", email: "", phone: "", role: "STUDENT", password: "", currentSemester: "", memorizationLevel: "BEGINNER", qualification: "", specialization: "", ijazahDetails: "", relationType: "GUARDIAN", adminLevel: "STANDARD" });
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not load user");
+    }
+  };
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setSaving(true);
+    const body: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(form)) {
+      if (value !== "") body[key] = key === "dateOfBirth" ? new Date(value).toISOString() : value;
+    }
+    if (idOf(editing) && !form.password) delete body.password;
+    try {
+    if (idOf(editing)) await api("PATCH", `/users/${idOf(editing)}`, body);
+      else await post("/users", body);
+      setEditing(null);
+    c.flash(idOf(editing) ? "User updated" : "User created");
+      c.reload();
+    } catch (error) {
+      c.flash(error instanceof Error ? error.message : "Could not save user");
+    } finally {
+      setSaving(false);
+    }
+  };
+  const roleOptions = ["STUDENT", "PARENT", "SHEIKH", ...(c.user.adminLevel === "SUPER" ? ["ADMIN"] : [])];
+  const users: any[] = s.data?.items ?? [];
+  return <>
+    <Panel title="User accounts">
+      <div className="admin-toolbar">
+        <input aria-label="Search users" placeholder="Search name or email" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/>
+        <select aria-label="Filter users by role" value={role} onChange={(e) => { setRole(e.target.value); setPage(1); }}><option value="">All roles</option>{roleOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select>
+        <select aria-label="Filter users by status" value={active} onChange={(e) => { setActive(e.target.value); setPage(1); }}><option value="">All statuses</option><option value="true">Active</option><option value="false">Inactive</option></select>
+        <Button onClick={() => void begin()}>Add user</Button>
+      </div>
+      {s.loading ? <p className="empty-note">Loading users…</p> : s.error ? <p className="form-msg form-error">{s.error}</p> :
+        <RowList rows={users.map((u) => {
+          const ownAccount = idOf(u) === idOf(c.user);
+          const canManage = u.role !== "ADMIN" || ownAccount || c.user.adminLevel === "SUPER";
+          return { key: idOf(u), lead: u.role?.[0] ?? "U", title: u.fullName, sub: u.email, badge: `${u.role}${u.isActive ? "" : " • INACTIVE"}`, actions: [
+            ...(canManage ? [{ label: "Edit", run: () => begin(idOf(u)) }] : []),
+            ...(!ownAccount && canManage ? [{ label: u.isActive ? "Deactivate" : "Activate", run: async () => { await api("PATCH", `/users/${idOf(u)}/status`, { isActive: !u.isActive }); c.flash(`User ${u.isActive ? "deactivated" : "activated"}`); } }] : []),
+            ...(!ownAccount && canManage ? [{ label: "Delete", run: async () => { if (!confirm(`Permanently delete ${u.fullName}?`)) return; await api("DELETE", `/users/${idOf(u)}`); c.flash("User deleted"); } }] : []),
+          ] };
+        })} empty="No users match these filters." flash={c.flash} reload={c.reload}/>}
+      {s.data?.pagination && <AdminPager page={s.data.pagination.page} pages={s.data.pagination.totalPages} onChange={setPage}/>}
+    </Panel>
+    {editing !== null && <Panel title={idOf(editing) ? "Edit user" : "Create user"}>
+      <form className="inline-form admin-form admin-grid-form" onSubmit={submit}>
+        <label>Full name<input required minLength={2} maxLength={120} value={form.fullName ?? ""} onChange={(e) => set("fullName", e.target.value)}/></label>
+        <label>Email<input required type="email" value={form.email ?? ""} onChange={(e) => set("email", e.target.value)}/></label>
+        <label>{idOf(editing) ? "Reset password (optional)" : "Temporary password"}<input required={!idOf(editing)} minLength={8} type="password" value={form.password ?? ""} onChange={(e) => set("password", e.target.value)}/></label>
+        <label>Phone<input maxLength={30} value={form.phone ?? ""} onChange={(e) => set("phone", e.target.value)}/></label>
+        {!idOf(editing) && <label>Role<select value={form.role} onChange={(e) => set("role", e.target.value)}>{roleOptions.map((item) => <option key={item}>{item}</option>)}</select></label>}
+        {form.role === "STUDENT" && <><label>Current semester<input maxLength={50} value={form.currentSemester ?? ""} onChange={(e) => set("currentSemester", e.target.value)}/></label><label>Memorization level<select value={form.memorizationLevel} onChange={(e) => set("memorizationLevel", e.target.value)}>{["BEGINNER", "INTERMEDIATE", "ADVANCED", "HAFIZ"].map((item) => <option key={item}>{item}</option>)}</select></label><label>Date of birth<input type="date" value={form.dateOfBirth ?? ""} onChange={(e) => set("dateOfBirth", e.target.value)}/></label></>}
+        {form.role === "SHEIKH" && <><label>Qualification<input required maxLength={200} value={form.qualification ?? ""} onChange={(e) => set("qualification", e.target.value)}/></label><label>Specialization<input required maxLength={200} value={form.specialization ?? ""} onChange={(e) => set("specialization", e.target.value)}/></label><label>Ijazah details<input maxLength={2000} value={form.ijazahDetails ?? ""} onChange={(e) => set("ijazahDetails", e.target.value)}/></label></>}
+        {form.role === "PARENT" && <label>Relationship<select value={form.relationType} onChange={(e) => set("relationType", e.target.value)}>{["FATHER", "MOTHER", "GUARDIAN", "OTHER"].map((item) => <option key={item}>{item}</option>)}</select></label>}
+        {form.role === "ADMIN" && <label>Admin level<select value={form.adminLevel} onChange={(e) => set("adminLevel", e.target.value)}><option>STANDARD</option><option>SUPER</option></select></label>}
+        <div className="admin-form-actions"><Button type="submit">{saving ? "Saving…" : "Save user"}</Button><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
+      </form>
+    </Panel>}
+  </>;
+}
+
+function AdminCoursesPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [groupCourse, setGroupCourse] = useState<any>(null);
+  const [groupEditing, setGroupEditing] = useState<any>(null);
+  const [assignCourse, setAssignCourse] = useState<any>(null);
+  const [sheikhId, setSheikhId] = useState("");
+  const [form, setForm] = useState({ title: "", description: "", category: "QURAN_MEMORIZATION", semester: "", totalCapacity: "30", groupName: "Group A", groupCapacity: "30" });
+  const coursesState = useLoad(() => get("/courses", { page, limit: 20, search: search || undefined }), [page, search, tick]);
+  const sheikhsState = useLoad(() => get("/users", { role: "SHEIKH", isActive: true, limit: 100 }), [tick]);
+  const courses: any[] = coursesState.data?.items ?? [];
+  const reset = () => { setForm({ title: "", description: "", category: "QURAN_MEMORIZATION", semester: "", totalCapacity: "30", groupName: "Group A", groupCapacity: "30" }); setEditing(null); setShowForm(false); };
+  const edit = (course: any) => {
+    setEditing(course);
+    setForm({ title: course.title, description: course.description ?? "", category: course.category, semester: course.semester, totalCapacity: String(course.totalCapacity), groupName: "", groupCapacity: "" });
+    setShowForm(true);
+  };
+  const saveCourse = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const body: any = { title: form.title, description: form.description, category: form.category, semester: form.semester, totalCapacity: Number(form.totalCapacity) };
+    if (!editing) body.groups = [{ groupName: form.groupName, maxStudents: Number(form.groupCapacity) }];
+    try {
+      if (editing) await api("PATCH", `/courses/${editing._id}`, body);
+      else await post("/courses", body);
+      reset();
+      c.flash(editing ? "Course updated" : "Course and initial group created");
+      c.reload();
+    } catch (error) { c.flash(error instanceof Error ? error.message : "Could not save course"); }
+  };
+  const saveGroup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      if (groupEditing._id) await api("PATCH", `/courses/groups/${groupEditing._id}`, { groupName: groupEditing.groupName, maxStudents: Number(groupEditing.maxStudents) });
+      else await post(`/courses/${groupCourse._id}/groups`, { groupName: groupEditing.groupName, maxStudents: Number(groupEditing.maxStudents) });
+      setGroupEditing(null); setGroupCourse(null); c.flash("Class group saved"); c.reload();
+    } catch (error) { c.flash(error instanceof Error ? error.message : "Could not save class group"); }
+  };
+  const addGroup = (course: any) => { setGroupCourse(course); setGroupEditing({ groupName: "", maxStudents: "10" }); };
+  return <>
+    <Panel title="Courses and class groups">
+      <div className="admin-toolbar"><input aria-label="Search courses" placeholder="Search course title" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/><Button onClick={() => { setEditing(null); setShowForm(true); }}>Add course</Button></div>
+      {coursesState.loading ? <p className="empty-note">Loading courses…</p> : coursesState.error ? <p className="form-msg form-error">{coursesState.error}</p> : courses.length === 0 ? <p className="empty-note">No courses found.</p> :
+        courses.map((course) => <div className="admin-record" key={course._id}>
+          <div className="admin-record-head"><div><h4>{course.title}</h4><p>{course.semester} • {course.category?.replace(/_/g, " ")} • Capacity {course.totalCapacity}{course.isActive ? "" : " • Inactive"}</p></div>
+            <Button variant="ghost" onClick={() => edit(course)}>Edit</Button>
+            <Button variant="ghost" onClick={async () => { try { await api("PATCH", `/courses/${course._id}`, { isActive: !course.isActive }); c.flash(`Course ${course.isActive ? "deactivated" : "activated"}`); c.reload(); } catch (error) { c.flash(error instanceof Error ? error.message : "Could not update course status"); } }}>{course.isActive ? "Deactivate" : "Activate"}</Button>
+            <Button variant="ghost" onClick={async () => { if (!confirm(`Delete course "${course.title}"?`)) return; try { await api("DELETE", `/courses/${course._id}`); c.flash("Course deleted"); c.reload(); } catch (error) { c.flash(error instanceof Error ? error.message : "Could not delete course"); } }}>Delete</Button>
+            <Button variant="ghost" onClick={() => addGroup(course)}>Add group</Button><Button variant="ghost" onClick={() => { setAssignCourse(course); setSheikhId(""); }}>Assign Sheikh</Button>
+          </div>
+          {(course.groups ?? []).map((group: any) => <div className="admin-subrecord" key={group._id}><span>{group.groupName} — {group.currentEnrolled}/{group.maxStudents} enrolled{group.sheikh ? ` • Sheikh assigned` : ""}{group.isActive === false ? " • Inactive" : ""}</span>
+            <button onClick={() => { setGroupCourse(course); setGroupEditing({ ...group, maxStudents: String(group.maxStudents) }); }}>Edit group</button>
+            <button onClick={async () => { try { await api("PATCH", `/courses/groups/${group._id}`, { isActive: group.isActive === false }); c.flash(`Group ${group.isActive === false ? "activated" : "deactivated"}`); c.reload(); } catch (error) { c.flash(error instanceof Error ? error.message : "Could not update group status"); } }}>{group.isActive === false ? "Activate" : "Deactivate"}</button>
+            <button onClick={async () => { if (!confirm(`Delete group "${group.groupName}"?`)) return; try { await api("DELETE", `/courses/groups/${group._id}`); c.flash("Group deleted"); c.reload(); } catch (error) { c.flash(error instanceof Error ? error.message : "Could not delete group"); } }}>Delete</button>
+          </div>)}
+          {(course.assignedSheikhs ?? []).map((teacher: any) => <div className="admin-subrecord" key={teacher._id}><span>Sheikh: {teacher.fullName}</span><button onClick={async () => { if (!confirm(`Unassign ${teacher.fullName} from ${course.title}?`)) return; try { await api("DELETE", `/courses/${course._id}/sheikhs/${teacher._id}`); c.flash("Sheikh unassigned"); c.reload(); } catch (error) { c.flash(error instanceof Error ? error.message : "Could not unassign Sheikh"); } }}>Unassign</button></div>)}
+        </div>)}
+      {coursesState.data?.pagination && <AdminPager page={coursesState.data.pagination.page} pages={coursesState.data.pagination.totalPages} onChange={setPage}/>}
+    </Panel>
+    {showForm && <Panel title={editing ? "Edit course" : "Create course"}>
+      <form className="inline-form admin-form admin-grid-form" onSubmit={saveCourse}>
+        <label>Course title<input required minLength={2} maxLength={150} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })}/></label>
+        <label>Semester<input required maxLength={50} value={form.semester} onChange={(e) => setForm({ ...form, semester: e.target.value })}/></label>
+        <label>Category<select value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>{["QURAN_MEMORIZATION", "TAJWEED", "TAFSIR", "ISLAMIC_STUDIES", "ARABIC", "OTHER"].map((x) => <option key={x}>{x}</option>)}</select></label>
+        <label>Total capacity<input required type="number" min={1} max={10000} value={form.totalCapacity} onChange={(e) => setForm({ ...form, totalCapacity: e.target.value })}/></label>
+        <label>Description<textarea maxLength={2000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}/></label>
+        {!editing && <><label>Initial group name<input required maxLength={80} value={form.groupName} onChange={(e) => setForm({ ...form, groupName: e.target.value })}/></label><label>Initial group capacity<input required type="number" min={1} max={10000} value={form.groupCapacity} onChange={(e) => setForm({ ...form, groupCapacity: e.target.value })}/></label></>}
+        <div className="admin-form-actions"><Button type="submit">Save course</Button><Button variant="ghost" onClick={reset}>Cancel</Button></div>
+      </form>
+    </Panel>}
+    {groupEditing && <Panel title={groupEditing._id ? "Edit class group" : `Add group to ${groupCourse?.title}`}><form className="inline-form admin-form admin-grid-form" onSubmit={saveGroup}>
+      <label>Group name<input required maxLength={80} value={groupEditing.groupName} onChange={(e) => setGroupEditing({ ...groupEditing, groupName: e.target.value })}/></label>
+      <label>Maximum students<input required type="number" min={1} max={10000} value={groupEditing.maxStudents} onChange={(e) => setGroupEditing({ ...groupEditing, maxStudents: e.target.value })}/></label>
+      <div className="admin-form-actions"><Button type="submit">Save group</Button><Button variant="ghost" onClick={() => { setGroupEditing(null); setGroupCourse(null); }}>Cancel</Button></div>
+    </form></Panel>}
+    {assignCourse && <Panel title={`Assign Sheikh to ${assignCourse.title}`}><form className="inline-form admin-form" onSubmit={async (event) => {
+      event.preventDefault();
+      try { await post(`/courses/${assignCourse._id}/sheikhs`, { sheikhId }); setAssignCourse(null); c.flash("Sheikh assigned to available groups"); c.reload(); }
+      catch (error) { c.flash(error instanceof Error ? error.message : "Could not assign Sheikh"); }
+    }}>
+      {sheikhsState.loading ? <p className="empty-note">Loading Sheikhs…</p> : sheikhsState.error ? <p className="form-msg form-error">{sheikhsState.error}</p> :
+        <label>Active Sheikh<select required value={sheikhId} onChange={(e) => setSheikhId(e.target.value)}><option value="">Choose a Sheikh</option>{(sheikhsState.data?.items ?? []).map((teacher: any) => <option key={idOf(teacher)} value={idOf(teacher)}>{teacher.fullName} — {teacher.specialization ?? "No specialization"}</option>)}</select></label>}
+      <p className="empty-note">The backend validates qualifications and assigns the Sheikh to this course’s groups that do not yet have a teacher.</p>
+      <div className="admin-form-actions"><Button type="submit" disabled={!sheikhId}>Assign</Button><Button variant="ghost" onClick={() => setAssignCourse(null)}>Cancel</Button></div>
+    </form></Panel>}
+  </>;
+}
+
+function AdminMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [editing, setEditing] = useState<any>(null);
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const state = useLoad(async () => {
+    const courseData = await get("/courses", { limit: 100 });
+    const courses: any[] = courseData.items ?? [];
+    const materialLists = await Promise.all(courses.map(async (course) => ({
+      courseTitle: course.title,
+      materials: list(await get(`/materials/course/${course._id}`)),
+    })));
+    return materialLists.flatMap(({ courseTitle, materials }) => materials.map((material: any) => ({ ...material, courseTitle })));
+  }, [tick]);
+  const all: any[] = state.data ?? [];
+  const matching = all.filter((material) => `${material.title ?? ""} ${material.description ?? ""} ${material.courseTitle ?? ""} ${material.fileType ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const shown = matching.slice((page - 1) * 20, page * 20);
+  const beginEdit = (material: any) => {
+    setEditing(material);
+    setTitle(material.title ?? "");
+    setDescription(material.description ?? "");
+  };
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      await api("PATCH", `/materials/${editing._id}`, { title: title.trim(), description: description.trim() });
+      setEditing(null);
+      c.flash("Material updated");
+      c.reload();
+    } catch (error) { c.flash(error instanceof Error ? error.message : "Could not update material"); }
+  };
+  return <>
+    <Panel title="Course materials">
+      <div className="admin-toolbar"><input aria-label="Search materials" placeholder="Search title, course, or type" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/></div>
+      {state.loading ? <p className="empty-note">Loading course materials…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <><RowList rows={shown.map((material) => ({ key: material._id, lead: "FILE", title: material.title, sub: `${material.courseTitle} • ${material.fileName ?? material.fileUrl ?? ""}`, badge: material.fileType, actions: [
+          { label: "Open", run: () => openMaterial(material._id) },
+          { label: "Edit", run: () => beginEdit(material) },
+          { label: "Delete", run: async () => { if (!confirm(`Delete material "${material.title}"?`)) return; await api("DELETE", `/materials/${material._id}`); c.flash("Material deleted"); } },
+        ] }))} empty="No course materials match this search." flash={c.flash} reload={c.reload}/>{matching.length > 0 && <AdminPager page={page} pages={Math.max(1, Math.ceil(matching.length / 20))} onChange={setPage}/>}</>}
+    </Panel>
+    {editing && <Panel title="Edit course material"><form className="inline-form admin-form" onSubmit={save}>
+      <label>Title<input required minLength={2} maxLength={200} value={title} onChange={(e) => setTitle(e.target.value)}/></label>
+      <label>Description<textarea maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)}/></label>
+      <div className="admin-form-actions"><Button type="submit">Save material</Button><Button variant="ghost" onClick={() => setEditing(null)}>Cancel</Button></div>
+    </form></Panel>}
+  </>;
+}
+
+function AdminEnrollmentsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [courseId, setCourseId] = useState("");
+  const [groupId, setGroupId] = useState("");
+  const [studentId, setStudentId] = useState("");
+  const [rosterSearch, setRosterSearch] = useState("");
+  const [rosterPage, setRosterPage] = useState(1);
+  const coursesState = useLoad(() => get("/courses", { limit: 100 }), [tick]);
+  const studentsState = useLoad(() => get("/users", { role: "STUDENT", isActive: true, limit: 100 }), [tick]);
+  const courses: any[] = (coursesState.data?.items ?? []).filter((course: any) => course.isActive !== false);
+  const selectedCourse = courses.find((course) => course._id === courseId);
+  const groups: any[] = (selectedCourse?.groups ?? []).filter((group: any) => group.isActive !== false);
+  useEffect(() => {
+    if (courses.length && !courses.some((course) => course._id === courseId)) setCourseId(courses[0]._id);
+    else if (!courses.length && courseId) setCourseId("");
+  }, [courseId, courses]);
+  useEffect(() => {
+    if (groups.length && !groups.some((group) => group._id === groupId)) setGroupId(groups[0]._id);
+    if (!groups.length) setGroupId("");
+  }, [courseId, groups, groupId]);
+  const roster = useLoad(() => groupId ? get(`/courses/groups/${groupId}/students`) : Promise.resolve(null), [groupId, tick]);
+  const enrolled: any[] = roster.data?.students ?? [];
+  const matchingEnrollments = enrolled.filter((entry) => `${entry.fullName ?? ""} ${entry.email ?? ""}`.toLowerCase().includes(rosterSearch.trim().toLowerCase()));
+  const visibleEnrollments = matchingEnrollments.slice((rosterPage - 1) * 20, rosterPage * 20);
+  const enroll = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try { await post("/courses/enrollments", { studentId, classGroupId: groupId }); c.flash("Student enrolled"); c.reload(); }
+    catch (error) { c.flash(error instanceof Error ? error.message : "Could not enroll student"); }
+  };
+  return <>
+    <Panel title="Enrollments">
+      {coursesState.loading ? <p className="empty-note">Loading classes…</p> : coursesState.error ? <p className="form-msg form-error">{coursesState.error}</p> :
+        <div className="admin-toolbar"><label>Course<select value={courseId} onChange={(e) => setCourseId(e.target.value)}><option value="">Choose course</option>{courses.map((course) => <option key={course._id} value={course._id}>{course.title}</option>)}</select></label>
+          <label>Group<select value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">Choose group</option>{groups.map((group) => <option key={group._id} value={group._id}>{group.groupName}</option>)}</select></label></div>}
+      {groupId && <form className="inline-form admin-form admin-grid-form" onSubmit={enroll}>
+        {studentsState.loading ? <p className="empty-note">Loading students…</p> : studentsState.error ? <p className="form-msg form-error">{studentsState.error}</p> :
+          <label>Active student<select required value={studentId} onChange={(e) => setStudentId(e.target.value)}><option value="">Choose a student</option>{(studentsState.data?.items ?? []).map((student: any) => <option key={idOf(student)} value={idOf(student)}>{student.fullName} — {student.email}</option>)}</select></label>}
+        <Button type="submit" disabled={!studentId}>Enroll student</Button>
+      </form>}
+    </Panel>
+    <Panel title={selectedCourse && groupId ? `${selectedCourse.title} • ${groups.find((group) => group._id === groupId)?.groupName ?? "Group"} roster` : "Class roster"}>
+      {groupId && <div className="admin-toolbar"><input aria-label="Search enrolled students" placeholder="Search roster by name or email" value={rosterSearch} onChange={(e) => { setRosterSearch(e.target.value); setRosterPage(1); }}/></div>}
+      {roster.loading ? <p className="empty-note">Loading enrollment records…</p> : roster.error ? <p className="form-msg form-error">{roster.error}</p> :
+        <><RowList rows={visibleEnrollments.map((entry) => ({ key: entry.enrollmentId, lead: entry.fullName?.[0] ?? "S", title: entry.fullName, sub: `${entry.email}${entry.enrolledAt ? ` • enrolled ${fmtDate(entry.enrolledAt)}` : ""}`, actions: [{ label: "Unenroll", run: async () => { if (!confirm(`Unenroll ${entry.fullName}?`)) return; await api("DELETE", `/courses/enrollments/${entry.enrollmentId}`); c.flash("Student unenrolled"); } }] }))} empty={groupId ? "No students match this search." : "Select a course and class group to view its roster."} flash={c.flash} reload={c.reload}/>{matchingEnrollments.length > 0 && <AdminPager page={rosterPage} pages={Math.max(1, Math.ceil(matchingEnrollments.length / 20))} onChange={setRosterPage}/>}</>}
+    </Panel>
+  </>;
+}
+
+function AdminSchedulesPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [groupId, setGroupId] = useState("");
+  const [dayOfWeek, setDay] = useState("MONDAY");
+  const [startTime, setStart] = useState("16:00");
+  const [endTime, setEnd] = useState("17:00");
+  const [semester, setSemester] = useState("");
+  const [filterDay, setFilterDay] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const state = useLoad(async () => {
+    const [scheduleData, courseData] = await Promise.all([get<any>("/schedules"), get<any>("/courses", { limit: 100 })]);
+    return { schedules: list(scheduleData), groups: list(courseData).flatMap((course: any) => (course.groups ?? []).map((group: any) => ({ ...group, courseTitle: course.title, semester: course.semester }))) };
+  }, [tick]);
+  const reset = () => { setEditing(null); setFormOpen(false); setGroupId(""); setDay("MONDAY"); setStart("16:00"); setEnd("17:00"); setSemester(""); };
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const body: any = { dayOfWeek, startTime, endTime, semester: semester || undefined };
+    try {
+      if (editing) await api("PATCH", `/schedules/${editing._id}`, body);
+      else await post("/schedules", { ...body, classGroupId: groupId });
+      reset(); c.flash(editing ? "Schedule updated" : "Schedule created"); c.reload();
+    } catch (error) { c.flash(error instanceof Error ? error.message : "Could not save schedule"); }
+  };
+  const groups = state.data?.groups ?? [];
+  const matching = (state.data?.schedules ?? []).filter((item: any) => {
+    const text = `${item.course?.title ?? ""} ${item.classGroup?.groupName ?? ""} ${item.semester ?? ""}`.toLowerCase();
+    return (!filterDay || item.dayOfWeek === filterDay) && text.includes(search.trim().toLowerCase());
+  });
+  const shown = matching.slice((page - 1) * 20, page * 20);
+  return <>
+    <Panel title="Weekly class schedules">
+      <div className="admin-toolbar"><input aria-label="Search schedules" placeholder="Search course, group, or semester" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/><label>Filter by day<select value={filterDay} onChange={(e) => { setFilterDay(e.target.value); setPage(1); }}><option value="">All days</option>{["SATURDAY", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"].map((day) => <option key={day}>{day}</option>)}</select></label><Button onClick={() => { reset(); setFormOpen(true); }}>Add schedule</Button></div>
+      {state.loading ? <p className="empty-note">Loading schedules…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <><RowList rows={shown.map((item: any) => ({ key: item._id, lead: item.startTime, title: `${item.course?.title ?? "Class"} — ${item.classGroup?.groupName ?? "Group"}`, sub: `${item.dayOfWeek} ${item.startTime}–${item.endTime} • ${item.semester}`, actions: [
+          { label: "Edit", run: () => { setFormOpen(true); setEditing(item); setGroupId(item.classGroup?._id); setDay(item.dayOfWeek); setStart(item.startTime); setEnd(item.endTime); setSemester(item.semester ?? ""); } },
+          { label: "Delete", run: async () => { if (!confirm("Delete this weekly schedule and notify the class?")) return; await api("DELETE", `/schedules/${item._id}`); c.flash("Schedule deleted"); } },
+        ] }))} empty="No schedules found." flash={c.flash} reload={c.reload}/>{matching.length > 0 && <AdminPager page={page} pages={Math.max(1, Math.ceil(matching.length / 20))} onChange={setPage}/>}</>}
+    </Panel>
+    {formOpen && <Panel title={editing ? "Edit schedule" : "Create schedule"}>
+      {!editing && groups.length === 0 && <p className="empty-note">Create a course and class group before adding a schedule.</p>}
+      <form className="inline-form admin-form admin-grid-form" onSubmit={save}>
+        {!editing && <label>Class group<select required value={groupId} onChange={(e) => { setGroupId(e.target.value); const group = groups.find((item: any) => item._id === e.target.value); if (group) setSemester(group.semester ?? ""); }}><option value="">Choose a group</option>{groups.map((group: any) => <option key={group._id} value={group._id}>{group.courseTitle} — {group.groupName}</option>)}</select></label>}
+        <label>Day of week<select value={dayOfWeek} onChange={(e) => setDay(e.target.value)}>{["SATURDAY", "SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"].map((day) => <option key={day}>{day}</option>)}</select></label>
+        <label>Start time<input required type="time" value={startTime} onChange={(e) => setStart(e.target.value)}/></label>
+        <label>End time<input required type="time" value={endTime} onChange={(e) => setEnd(e.target.value)}/></label>
+        <label>Semester<input maxLength={50} value={semester} onChange={(e) => setSemester(e.target.value)}/></label>
+        <div className="admin-form-actions"><Button type="submit">Save schedule</Button><Button variant="ghost" onClick={reset}>Cancel</Button></div>
+      </form>
+    </Panel>}
+  </>;
+}
+
+function AdminLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [formOpen, setFormOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [classGroupId, setClassGroupId] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [editing, setEditing] = useState<any>(null);
+  const [groupId, setGroupId] = useState("");
+  const [topic, setTopic] = useState("");
+  const [date, setDate] = useState("");
+  const [startTime, setStart] = useState("16:00");
+  const [endTime, setEnd] = useState("17:00");
+  const groupsState = useLoad(() => get("/courses", { limit: 100 }), [tick]);
+  const state = useLoad(() => get("/lectures", { page, limit: 20, search: search || undefined, status: status || undefined, classGroupId: classGroupId || undefined, from: from || undefined, to: to || undefined }), [page, search, status, classGroupId, from, to, tick]);
+  const groups = (groupsState.data?.items ?? []).flatMap((course: any) => (course.groups ?? []).map((group: any) => ({ ...group, courseTitle: course.title })));
+  const reset = () => { setEditing(null); setFormOpen(false); setGroupId(""); setTopic(""); setDate(""); setStart("16:00"); setEnd("17:00"); };
+  const save = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      if (editing) await post(`/lectures/${editing._id}/reschedule`, { date, startTime, endTime });
+      else await post("/lectures", { classGroupId: groupId, topic, date, startTime, endTime });
+      reset(); c.flash(editing ? "Lecture rescheduled and participants notified" : "Lecture created"); c.reload();
+    } catch (error) { c.flash(error instanceof Error ? error.message : "Could not save lecture"); }
+  };
+  return <>
+    <Panel title="Online lectures">
+      <div className="admin-toolbar">
+        <input aria-label="Search lectures" placeholder="Search lecture topic" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }}/>
+        <label>Status<select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{["SCHEDULED", "ONGOING", "COMPLETED", "RESCHEDULED", "CANCELED"].map((value) => <option key={value}>{value}</option>)}</select></label>
+        <label>Class group<select value={classGroupId} onChange={(e) => { setClassGroupId(e.target.value); setPage(1); }}><option value="">All groups</option>{groups.map((group: any) => <option key={group._id} value={group._id}>{group.courseTitle} — {group.groupName}</option>)}</select></label>
+        <label>From<input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }}/></label>
+        <label>To<input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }}/></label>
+        <Button onClick={() => { reset(); setFormOpen(true); }}>Add lecture</Button>
+      </div>
+      {state.loading ? <p className="empty-note">Loading lectures…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <RowList rows={(state.data?.items ?? []).map((item: any) => ({ key: item._id, lead: hhmm(item.startsAt), title: item.topic, sub: `${fmtDate(item.startsAt)} • ${item.classGroup?.course?.title ?? item.classGroup?.groupName ?? ""}`, badge: item.status, actions: [
+          ...(!["CANCELED", "COMPLETED"].includes(item.status) ? [{ label: "Reschedule", run: () => { setFormOpen(true); setEditing(item); setTopic(item.topic); setGroupId(item.classGroup?._id); setDate(item.startsAt ? new Date(item.startsAt).toISOString().slice(0, 10) : ""); setStart(item.startsAt ? new Date(item.startsAt).toTimeString().slice(0, 5) : "16:00"); setEnd(item.endsAt ? new Date(item.endsAt).toTimeString().slice(0, 5) : "17:00"); } }] : []),
+          ...(!["CANCELED", "COMPLETED"].includes(item.status) ? [{ label: "Cancel", run: async () => { if (!confirm(`Cancel "${item.topic}" and notify participants?`)) return; await post(`/lectures/${item._id}/cancel`, {}); c.flash("Lecture canceled and participants notified"); } }] : []),
+        ] }))} empty="No lectures match these filters." flash={c.flash} reload={c.reload}/>}
+      {state.data?.pagination && <AdminPager page={state.data.pagination.page} pages={state.data.pagination.totalPages} onChange={setPage}/>}
+    </Panel>
+    {formOpen && <Panel title={editing ? `Reschedule ${editing.topic}` : "Create online lecture"}>
+      {!editing && groups.length === 0 && <p className="empty-note">Create a course and class group before scheduling a lecture.</p>}
+      <form className="inline-form admin-form admin-grid-form" onSubmit={save}>
+        {!editing && <label>Class group<select required value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">Choose a group</option>{groups.map((group: any) => <option key={group._id} value={group._id}>{group.courseTitle} — {group.groupName}</option>)}</select></label>}
+        {!editing && <label>Topic<input required minLength={2} maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)}/></label>}
+        <label>Date<input required type="date" value={date} onChange={(e) => setDate(e.target.value)}/></label>
+        <label>Start time<input required type="time" value={startTime} onChange={(e) => setStart(e.target.value)}/></label>
+        <label>End time<input required type="time" value={endTime} onChange={(e) => setEnd(e.target.value)}/></label>
+        <div className="admin-form-actions"><Button type="submit">Save lecture</Button><Button variant="ghost" onClick={reset}>Cancel</Button></div>
+      </form>
+      <p className="empty-note">Lecture links are generated by the backend and shared only with authorized class members.</p>
+    </Panel>}
+  </>;
 }
 
 function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
@@ -382,7 +856,7 @@ function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
   return <>
     <div className="metric-grid">{cards.map((x, i) => <article key={i}><div className={`metric-icon m${i}`}><Icon name={i === 0 ? "book" : i === 1 ? "check" : "award"}/></div><div><b>{x[0]}</b><span>{x[1]}</span><small>{x[2]}</small></div></article>)}</div>
     <div className="dash-cols">
-      <Panel title="Upcoming lectures" action="All lectures"><RowList rows={lectures} empty="No upcoming lectures." flash={c.flash} reload={c.reload}/></Panel>
+      <Panel title="Upcoming lectures" action={role === "Parent" ? undefined : role === "Sheikh" ? "Attendance" : "All lectures"} onAction={() => setNav(role === "Sheikh" ? "Attendance" : "Lectures")}><RowList rows={lectures} empty="No upcoming lectures." flash={c.flash} reload={c.reload}/></Panel>
       {role === "Student" ? <ProgressPanel studentId={c.user._id}/> : role === "Parent" ? <ProgressPanel studentId={idOf(c.child?.student ?? c.child)}/> : <Panel title="Quick links"><div className="updates">{(sections[role].slice(1, 5)).map((x) => <p key={x.nav}><i className="green"/><span><b style={{ cursor: "pointer" }} onClick={() => setNav(x.nav)}>{x.nav}</b><small>Open {x.nav.toLowerCase()}</small></span></p>)}</div></Panel>}
     </div>
   </>;
@@ -441,6 +915,13 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
         {section.custom === "overview" ? <Overview c={ctx} setNav={setNav}/> :
          section.custom === "progress" ? <ProgressPanel studentId={role === "Parent" ? childId : user._id}/> :
          section.custom === "announce" ? <AnnouncePanel flash={flash}/> :
+         role === "Admin" && section.custom === "settings" ? <AdminSettingsPanel user={user} flash={flash}/> :
+         role === "Admin" && section.custom === "users" ? <AdminUsersPanel c={ctx} tick={tick}/> :
+         role === "Admin" && section.custom === "courses" ? <AdminCoursesPanel c={ctx} tick={tick}/> :
+         role === "Admin" && section.custom === "materials" ? <AdminMaterialsPanel c={ctx} tick={tick}/> :
+         role === "Admin" && section.custom === "enrollments" ? <AdminEnrollmentsPanel c={ctx} tick={tick}/> :
+         role === "Admin" && section.custom === "schedules" ? <AdminSchedulesPanel c={ctx} tick={tick}/> :
+         role === "Admin" && section.custom === "lectures" ? <AdminLecturesPanel c={ctx} tick={tick}/> :
          <Panel title={nav}>
            {needsChild ? <p className="empty-note">Link a child account first.</p> : data.loading ? <p className="empty-note">Loading…</p> : data.error ? <p className="form-error">{data.error}</p> :
             <RowList rows={data.data ?? []} empty="Nothing to show yet." flash={flash} reload={reload}/>}

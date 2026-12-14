@@ -12,7 +12,7 @@ router.use(authenticate, auditContext);
 
 router.get(
   '/',
-  validate({ query: z.object({ classGroupId: objectId.optional(), studentId: objectId.optional(), status: z.enum(LECTURE_STATUSES).optional(), from: date.optional(), to: date.optional(), upcoming: boolish.optional(), ...paging }) }),
+  validate({ query: z.object({ classGroupId: objectId.optional(), studentId: objectId.optional(), status: z.enum(LECTURE_STATUSES).optional(), from: date.optional(), to: date.optional(), search: z.string().trim().max(100).optional(), upcoming: boolish.optional(), ...paging }) }),
   c.list,
 );
 router.post(
