@@ -5,13 +5,12 @@ import AppError from '../utils/AppError.js';
 import { escapeRegex, toBool } from '../utils/helpers.js';
 import { parsePagination, paginated } from '../utils/response.js';
 import { formatLocal } from '../utils/time.js';
-import { OnlineLecture, ClassGroup, Schedule } from '../models/index.js';
+import { OnlineLecture, ClassGroup, Schedule, Enrollment } from '../models/index.js';
 import { recordAudit } from '../middleware/auditLogger.js';
 import { notifyGroupScheduleChange } from './notification.service.js';
 import { resolveGroupIdsFor } from './schedule.service.js';
 import { AuditAction, AuditEntity, LectureStatus, UserRole } from '../constants/enums.js';
 import { DateTime } from 'luxon';
-import { toMinutes } from '../utils/time.js';
 
 // ---- Meet providers (FR-20, UC-22) --------------------------------------------------------------
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -115,31 +114,67 @@ async function assertLectureActorCanManage(user, lecture) {
   }
 }
 
-async function validateAgainstOfficialSchedule(groupId, date, startTime, endTime) {
-  const schedule = await Schedule.findOne({ classGroup: groupId }).lean();
-  if (!schedule) throw new AppError('The class group does not have an official schedule', 409);
-  const day = DateTime.fromJSDate(new Date(date), { zone: 'utc' }).setZone(env.schoolTimezone).weekday;
+async function findApplicableSchedule(group, date) {
+  const dateTime = DateTime.fromISO(date, { zone: env.schoolTimezone });
+  if (!dateTime.isValid) throw new AppError('Lecture date is invalid', 400);
+  const day = dateTime.weekday;
   const dayNames = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
-  if (schedule.dayOfWeek !== dayNames[day - 1]) {
-    throw new AppError(`Lecture date must fall on the official schedule day (${schedule.dayOfWeek})`, 409);
+  const schedules = await Schedule.find({ classGroup: group._id, semester: group.course.semester }).lean();
+  const schedule = schedules.find((item) => item.dayOfWeek === dayNames[day - 1]);
+  if (!schedule) throw new AppError('No official Schedule applies to this group on the selected date. Please contact the Admin to establish or correct the group Schedule.', 409);
+  return schedule;
+}
+
+async function validateRescheduleAgainstRecurringSchedules(group, { date, startTime, endTime }) {
+  const dateTime = DateTime.fromISO(date, { zone: env.schoolTimezone });
+  if (!dateTime.isValid) throw new AppError('Lecture date is invalid', 400);
+  const dayNames = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  const weekday = dayNames[dateTime.weekday - 1];
+  const conflictingGroups = new Set();
+  if (group.sheikh) {
+    const groups = await ClassGroup.distinct('_id', { sheikh: group.sheikh, _id: { $ne: group._id }, isActive: true });
+    for (const id of groups) conflictingGroups.add(String(id));
   }
-  if (toMinutes(startTime) < toMinutes(schedule.startTime) || toMinutes(endTime) > toMinutes(schedule.endTime)) {
-    throw new AppError(`Lecture time must fit within the official schedule (${schedule.startTime}-${schedule.endTime})`, 409);
+  const studentIds = await Enrollment.activeStudentIds(group._id);
+  if (studentIds.length) {
+    const groups = await Enrollment.distinct('classGroup', {
+      student: { $in: studentIds },
+      classGroup: { $ne: group._id },
+      status: 'ACTIVE',
+    });
+    for (const id of groups) conflictingGroups.add(String(id));
+  }
+  if (!conflictingGroups.size) return;
+
+  const conflicts = await Schedule.find({
+    classGroup: { $in: [...conflictingGroups] },
+    semester: group.course.semester,
+    dayOfWeek: weekday,
+    startTime: { $lt: endTime },
+    endTime: { $gt: startTime },
+  }).select('classGroup semester dayOfWeek startTime endTime').lean();
+  if (conflicts.length) {
+    throw new AppError('The exceptional lecture time conflicts with another recurring class schedule', 409, { conflicts });
   }
 }
 
-export async function createLecture(actor, { classGroupId, topic, date, startTime, endTime }) {
+export async function createLecture(actor, { classGroupId, topic, date }) {
   if (actor.role !== UserRole.SHEIKH) throw new AppError('Only Sheikhs may create online lectures', 403);
-  const group = await ClassGroup.findById(classGroupId).populate('course', 'title');
-  if (!group || !group.isActive) throw new AppError('Active class group not found', 404);
-  if (actor.role === UserRole.SHEIKH) {
-    if (!group.sheikh || String(group.sheikh) !== String(actor._id)) {
-      throw new AppError('You are not assigned to teach this class group', 403);
-    }
+  const group = await ClassGroup.findById(classGroupId).populate('course', 'title semester');
+  if (!group || !group.isActive || !group.course) throw new AppError('Active class group not found', 404);
+  if (!group.sheikh || String(group.sheikh) !== String(actor._id)) {
+    throw new AppError('You are not assigned to teach this class group', 403);
   }
-  await validateAgainstOfficialSchedule(group._id, date, startTime, endTime);
+  const schedule = await findApplicableSchedule(group, date);
 
-  const lecture = new OnlineLecture({ classGroup: group._id, createdBy: actor._id, topic, scheduledDate: date, startTime, endTime });
+  const lecture = new OnlineLecture({
+    classGroup: group._id,
+    createdBy: actor._id,
+    topic,
+    scheduledDate: date,
+    startTime: schedule.startTime,
+    endTime: schedule.endTime,
+  });
   await lecture.save(); // validates the time window and rejects group / Sheikh overlaps (409)
   try {
     await lecture.generateMeetLink(); // FR-20: automatic link for every scheduled online lecture
@@ -161,7 +196,9 @@ export async function rescheduleLecture(actor, lectureId, { date, startTime, end
   const lecture = await OnlineLecture.findById(lectureId).select('+googleEventId');
   if (!lecture) throw new AppError('Lecture not found', 404);
   await assertLectureActorCanManage(actor, lecture);
-  await validateAgainstOfficialSchedule(lecture.classGroup, date, startTime, endTime);
+  const group = await ClassGroup.findById(lecture.classGroup).populate('course', 'semester');
+  if (!group || !group.isActive || !group.course) throw new AppError('Active class group not found', 404);
+  await validateRescheduleAgainstRecurringSchedules(group, { date, startTime, endTime });
   const before = { scheduledDate: lecture.scheduledDate, startTime: lecture.startTime, endTime: lecture.endTime, status: lecture.status };
 
   await lecture.reschedule({ date, startTime, endTime, changedBy: actor._id, reason }); // conflict re-check runs on save

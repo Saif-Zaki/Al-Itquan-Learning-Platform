@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import env from '../config/env.js';
 import AppError from '../utils/AppError.js';
 import { TIME_RE, toMinutes, normalizeToUtcDay, buildZonedInstant } from '../utils/time.js';
-import { LECTURE_STATUSES, LectureStatus, UserRole } from '../constants/enums.js';
+import { LECTURE_STATUSES, EnrollmentStatus, LectureStatus, UserRole } from '../constants/enums.js';
 
 const { Schema } = mongoose;
 
@@ -17,7 +17,7 @@ const CHANGEABLE_STATUSES = [LectureStatus.SCHEDULED, LectureStatus.RESCHEDULED]
 const lectureSchema = new Schema(
   {
     classGroup: { type: Schema.Types.ObjectId, ref: 'ClassGroup', required: true, index: true },
-    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Admin
+    createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Assigned Sheikh
     topic: { type: String, required: [true, 'Topic is required'], trim: true, minlength: 2, maxlength: 200 },
     scheduledDate: { type: Date, required: true, set: normalizeToUtcDay },
     startTime: { type: String, required: true, match: [TIME_RE, 'startTime must be HH:mm (24h)'] },
@@ -166,13 +166,14 @@ lectureSchema.methods.cancel = async function cancel({ canceledBy, reason } = {}
 /** Overlapping active lectures for the same group or for the group's Sheikh (FR-25 conflict prevention). */
 lectureSchema.methods.findConflicts = async function findConflicts() {
   const Group = mongoose.model('ClassGroup');
+  const Enrollment = mongoose.model('Enrollment');
   const group = await Group.findById(this.classGroup).select('sheikh').lean();
   const groupIds = [this.classGroup];
   if (group?.sheikh) {
     const sameSheikh = await Group.find({ sheikh: group.sheikh }).select('_id').lean();
     groupIds.push(...sameSheikh.map((g) => g._id));
   }
-  return this.constructor
+  const overlaps = await this.constructor
     .find({
       _id: { $ne: this._id },
       classGroup: { $in: groupIds },
@@ -182,6 +183,45 @@ lectureSchema.methods.findConflicts = async function findConflicts() {
     })
     .select('classGroup topic startsAt endsAt status')
     .lean();
+
+  const conflicts = [...overlaps];
+  const students = await Enrollment.activeStudentIds(this.classGroup);
+  if (!students.length) return conflicts;
+
+  const otherGroupIds = await Enrollment.distinct('classGroup', {
+    classGroup: { $nin: groupIds },
+    student: { $in: students },
+    status: EnrollmentStatus.ACTIVE,
+  });
+  if (!otherGroupIds.length) return conflicts;
+  const studentOverlaps = await this.constructor
+    .find({
+      _id: { $ne: this._id },
+      classGroup: { $in: otherGroupIds },
+      status: { $in: ACTIVE_STATUSES },
+      startsAt: { $lt: this.endsAt },
+      endsAt: { $gt: this.startsAt },
+    })
+    .select('classGroup topic startsAt endsAt status')
+    .lean();
+  if (!studentOverlaps.length) return conflicts;
+  const studentConflicts = await Enrollment.find({
+    classGroup: { $in: studentOverlaps.map((lecture) => lecture.classGroup) },
+    student: { $in: students },
+    status: EnrollmentStatus.ACTIVE,
+  }).select('student classGroup').lean();
+  for (const enrollment of studentConflicts) {
+    const lecture = studentOverlaps.find((item) => String(item.classGroup) === String(enrollment.classGroup));
+    conflicts.push({
+      type: 'STUDENT',
+      student: enrollment.student,
+      classGroup: enrollment.classGroup,
+      topic: lecture?.topic,
+      startsAt: lecture?.startsAt,
+      endsAt: lecture?.endsAt,
+    });
+  }
+  return conflicts;
 };
 
 // ---- Timer support (SD-20) -------------------------------------------------------------------

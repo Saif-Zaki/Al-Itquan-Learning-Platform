@@ -198,7 +198,7 @@ function AuthPage({ mode, setRoute, onAuthed, resetToken, setResetToken }: { mod
 
 /* ───────────────────────── Dashboard (live data) ───────────────────────── */
 type Row = { key: string; title: string; sub?: string; badge?: string; lead?: string; actions?: { label: string; run: () => Promise<void> | void }[] };
-type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" };
+type Section = { nav: string; icon: string; load?: (c: Ctx) => Promise<Row[]>; custom?: "overview" | "progress" | "announce" | "users" | "courses" | "materials" | "schedules" | "lectures" | "enrollments" | "settings" | "attendance" | "announcements" };
 type Ctx = { user: User; child?: any; reload: () => void; flash: (m: string) => void; openAttendance: (lectureId: string) => void };
 
 const list = (d: any): any[] => (Array.isArray(d) ? d : d?.items ?? d?.students ?? d?.history?.items ?? []);
@@ -244,10 +244,15 @@ const sections: Record<Role, Section[]> = {
     { nav: "Overview", icon: "home", custom: "overview" },
     { nav: "My courses", icon: "book", load: () => get("/courses").then((d) => courseRows(list(d))) },
     { nav: "Schedule", icon: "calendar", load: () => get("/schedules").then((d) => scheduleRows(list(d))) },
-    { nav: "Lectures", icon: "play", load: (c) => upcoming(c) },
+    { nav: "Course materials", icon: "file", custom: "materials" },
+    { nav: "Lectures", icon: "play", custom: "lectures" },
+    { nav: "Attendance", icon: "check", custom: "attendance" },
     { nav: "Quran progress", icon: "chart", custom: "progress" },
     { nav: "Achievements", icon: "award", load: (c) => get(`/academic/points/${sid(c)}`).then((d: any) => [{ key: "bal", lead: "★", title: `${d.balance ?? 0} points`, sub: "Total balance" }, ...list(d.recent).map((p: any) => ({ key: p._id, lead: p.points > 0 ? `+${p.points}` : `${p.points}`, title: p.description ?? p.reason, sub: fmtDate(p.createdAt), badge: p.reason?.replace(/_/g, " ") }))]) },
     { nav: "Messages", icon: "message", load: () => get("/notifications").then((d) => notifRows(list(d))) },
+    { nav: "Announcements", icon: "bell", custom: "announcements" },
+    { nav: "Linked parents", icon: "users", load: () => get("/auth/parents").then((d) => list(d).map((link: any) => { const parent = link.parent ?? link; return { key: idOf(parent), lead: nm(parent)[0] ?? "P", title: parent.fullName, sub: `${parent.email ?? ""}${parent.phone ? ` • ${parent.phone}` : ""}`, badge: link.relationType }; })) },
+    { nav: "Profile & security", icon: "settings", custom: "settings" },
   ],
   Parent: [
     { nav: "Overview", icon: "home", custom: "overview" },
@@ -345,6 +350,186 @@ function ProgressPanel({ studentId }: { studentId?: string }) {
     <div className="progress-meta"><span><b>{cur?.tajweedRating ?? "—"}</b>Tajweed</span><span><b>{(30 - juz).toFixed(1).replace(/\.0$/, "")}</b>Juz remaining</span></div></div>
     {history.length > 0 && <div className="updates" style={{ marginTop: 18 }}>{history.slice(0, 6).map((h: any) => <p key={h._id}><i className="green"/><span><b>{h.currentSurah ?? `Surah ${h.surahNumber}`} • Ayah {h.fromAyah}–{h.toAyah}</b><small>{fmtDate(h.updatedAt ?? h.createdAt)}{h.targetMet ? " • target met ✓" : ""}</small></span></p>)}</div>}
   </Panel>;
+}
+
+function StudentMaterialsPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const [courseId, setCourseId] = useState("");
+  const [search, setSearch] = useState("");
+  const coursesState = useLoad(() => get("/courses", { limit: 100 }), [tick]);
+  const courses: any[] = list(coursesState.data);
+  useEffect(() => {
+    if (courses.length && !courses.some((course) => course._id === courseId)) setCourseId(courses[0]._id);
+  }, [courses, courseId]);
+  const materials = useLoad(() => courseId ? get(`/materials/course/${courseId}`, { limit: 100 }) : Promise.resolve([]), [courseId, tick]);
+  const items: any[] = list(materials.data).filter((material: any) =>
+    `${material.title ?? ""} ${material.description ?? ""} ${material.fileName ?? ""}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+  return <>
+    <Panel title="Course materials">
+      {coursesState.loading ? <p className="empty-note">Loading enrolled courses…</p> : coursesState.error ? <p className="form-msg form-error">{coursesState.error}</p> :
+        courses.length === 0 ? <p className="empty-note">You are not enrolled in any courses.</p> :
+        <div className="admin-toolbar">
+          <label>Course<select value={courseId} onChange={(e) => setCourseId(e.target.value)}>{courses.map((course: any) => <option key={course._id} value={course._id}>{course.title}</option>)}</select></label>
+          <input aria-label="Search course materials" placeholder="Search materials" value={search} onChange={(e) => setSearch(e.target.value)}/>
+        </div>}
+    </Panel>
+    <Panel title="Available materials">
+      {materials.loading ? <p className="empty-note">Loading materials…</p> : materials.error ? <p className="form-msg form-error">{materials.error}</p> :
+        <RowList rows={items.map((material: any) => ({
+          key: material._id,
+          lead: material.fileType?.[0] ?? "F",
+          title: material.title,
+          sub: `${material.description ? `${material.description} • ` : ""}${material.fileType ?? ""}${material.uploadedAt ? ` • ${fmtDate(material.uploadedAt)}` : ""}`,
+          badge: material.fileType,
+          actions: [{ label: material.isLink ? "Open" : "Download", run: () => openMaterial(material._id) }],
+        }))} empty="No course materials match this view." flash={c.flash} reload={c.reload}/>}
+    </Panel>
+  </>;
+}
+
+function StudentAttendancePanel({ c }: { c: Ctx }) {
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+  const state = useLoad(() => get("/academic/attendance", { studentId: c.user._id, status: status || undefined, page, limit: 20 }), [c.user._id, status, page]);
+  const rows: any[] = state.data?.items ?? [];
+  const summary = state.data?.summary ?? {};
+  return <>
+    <Panel title="Attendance summary">
+      {state.loading ? <p className="empty-note">Loading attendance…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <div className="metric-grid">
+          {["PRESENT", "ABSENT", "LATE", "EXCUSED"].map((value, index) => <article key={value}><div className={`metric-icon m${index % 3}`}><Icon name="check"/></div><div><b>{summary[value] ?? 0}</b><span>{value}</span></div></article>)}
+        </div>}
+    </Panel>
+    <Panel title="Attendance history">
+      <div className="admin-toolbar"><label>Status<select value={status} onChange={(e) => { setStatus(e.target.value); setPage(1); }}><option value="">All statuses</option>{["PRESENT", "ABSENT", "LATE", "EXCUSED"].map((value) => <option key={value}>{value}</option>)}</select></label></div>
+      {state.loading ? <p className="empty-note">Loading records…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+        <><RowList rows={rows.map((record: any) => ({
+          key: record._id,
+          lead: record.status?.[0] ?? "•",
+          title: record.lecture?.topic ?? "Lecture",
+          sub: `${fmtDate(record.lectureStartsAt ?? record.lecture?.startsAt)}${record.remarks ? ` • ${record.remarks}` : ""}`,
+          badge: record.status,
+        }))} empty="No attendance records match this view." flash={c.flash} reload={c.reload}/>{state.data?.pagination && <AdminPager page={state.data.pagination.page} pages={state.data.pagination.totalPages} onChange={setPage}/>}</>}
+    </Panel>
+  </>;
+}
+
+function StudentProgressPanel({ c }: { c: Ctx }) {
+  const [progress, evaluations] = [
+    useLoad(() => get(`/academic/quran-progress/${c.user._id}`), [c.user._id]),
+    useLoad(() => get("/academic/evaluations", { studentId: c.user._id, limit: 20 }), [c.user._id]),
+  ];
+  const cur = progress.data?.current;
+  const juz = Number(cur?.completedJuzCount ?? 0);
+  const pct = Math.round((juz / 30) * 100);
+  const history = list(progress.data?.history);
+  const grades: any[] = list(evaluations.data);
+  return <>
+    <Panel title="Quran memorization progress">
+      {progress.loading ? <p className="empty-note">Loading Quran progress…</p> : progress.error ? <p className="form-msg form-error">{progress.error}</p> :
+        <div className="large-progress"><div className="big-ring"><b>{pct}%</b><span>of 30 Juz</span></div>
+          <h3>{cur ? (cur.currentSurah ?? `Surah ${cur.surahNumber}`) : "No progress recorded yet"}</h3>
+          <p>{cur ? `Ayah ${cur.fromAyah}–${cur.toAyah} • ${juz} Juz complete` : "Your Sheikh has not recorded progress yet."}</p>
+          <div className="bar"><i style={{ width: `${pct}%` }}/></div>
+          <div className="progress-meta"><span><b>{cur?.tajweedRating ?? "—"}</b>Tajweed</span><span><b>{30 - juz}</b>Juz remaining</span></div>
+        </div>}
+      {history.length > 0 && <div className="updates">{history.slice(0, 8).map((item: any) => <p key={item._id}><i className="green"/><span><b>{item.currentSurah ?? `Surah ${item.surahNumber}`} • Ayah {item.fromAyah}–{item.toAyah}</b><small>{fmtDate(item.updatedAt ?? item.createdAt)}{item.targetMet ? " • target met" : ""}</small></span></p>)}</div>}
+    </Panel>
+    <Panel title="Academic evaluations">
+      {evaluations.loading ? <p className="empty-note">Loading evaluations…</p> : evaluations.error ? <p className="form-msg form-error">{evaluations.error}</p> :
+        <RowList rows={grades.map((evaluation: any) => ({
+          key: evaluation._id,
+          lead: `${evaluation.score}/${evaluation.maxScore ?? 100}`,
+          title: evaluation.title || evaluation.evaluationType?.replace(/_/g, " "),
+          sub: `${evaluation.course?.title ?? "Course"} • ${nm(evaluation.sheikh) ? `Sheikh ${nm(evaluation.sheikh)}` : ""}${evaluation.feedback ? ` • ${evaluation.feedback}` : ""}`,
+          badge: fmtDate(evaluation.evaluationDate),
+        }))} empty="No academic evaluations have been recorded." flash={c.flash} reload={c.reload}/>}
+    </Panel>
+  </>;
+}
+
+function StudentLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
+  const state = useLoad(() => get("/lectures", { upcoming: true, limit: 30 }), [tick]);
+  const lectures: any[] = list(state.data);
+  return <Panel title="Online lectures">
+    {state.loading ? <p className="empty-note">Loading lectures…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+      <RowList rows={lectures.map((lecture: any) => ({
+        key: lecture._id,
+        lead: hhmm(lecture.startsAt),
+        title: lecture.topic,
+        sub: `${fmtDate(lecture.startsAt)} • ${lecture.classGroup?.course?.title ?? lecture.classGroup?.groupName ?? ""}`,
+        badge: lecture.status,
+        actions: ["SCHEDULED", "RESCHEDULED", "ONGOING"].includes(lecture.status) ? [{ label: "Join lecture", run: () => joinLecture(lecture._id) }] : [],
+      }))} empty="No lectures are available for your enrolled groups." flash={c.flash} reload={c.reload}/>}
+  </Panel>;
+}
+
+function StudentAnnouncementsPanel({ c }: { c: Ctx }) {
+  const [page, setPage] = useState(1);
+  const state = useLoad(() => get("/notifications/announcements", { page, limit: 20 }), [page]);
+  const items: any[] = state.data?.items ?? list(state.data);
+  return <Panel title="Announcements">
+    {state.loading ? <p className="empty-note">Loading announcements…</p> : state.error ? <p className="form-msg form-error">{state.error}</p> :
+      <><RowList rows={items.map((announcement: any) => ({
+        key: announcement._id,
+        lead: "📢",
+        title: announcement.title,
+        sub: `${announcement.content} • ${fmtDate(announcement.publishedAt ?? announcement.createdAt)}`,
+        badge: announcement.targetAudience,
+      }))} empty="No announcements are available." flash={c.flash} reload={c.reload}/>{state.data?.pagination && <AdminPager page={state.data.pagination.page} pages={state.data.pagination.totalPages} onChange={setPage}/>}</>}
+  </Panel>;
+}
+
+function StudentSettingsPanel({ user, flash }: { user: User; flash: (message: string) => void }) {
+  const profile = useLoad(() => get<User>("/auth/me"), [user._id]);
+  const [name, setName] = useState(user.fullName);
+  const [phone, setPhone] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  useEffect(() => {
+    if (profile.data) {
+      setName(profile.data.fullName ?? "");
+      setPhone(profile.data.phone ?? "");
+    }
+  }, [profile.data]);
+  const saveProfile = async (event: React.FormEvent) => {
+    event.preventDefault();
+    try {
+      const updated = await api<User>("PATCH", "/auth/me", { fullName: name.trim(), phone: phone.trim() });
+      setName(updated.fullName);
+      flash("Profile updated");
+    } catch (error) {
+      flash(error instanceof Error ? error.message : "Could not update profile");
+    }
+  };
+  return <>
+    <Panel title="Account profile">
+      {profile.loading ? <p className="empty-note">Loading profile…</p> : profile.error ? <p className="form-msg form-error">{profile.error}</p> :
+        <form className="inline-form admin-form" onSubmit={saveProfile}>
+          <label>Full name<input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)}/></label>
+          <label>Email address<input disabled value={profile.data?.email ?? user.email}/></label>
+          <label>Phone<input maxLength={30} value={phone} onChange={(e) => setPhone(e.target.value)}/></label>
+          <Button type="submit">Save profile</Button>
+        </form>}
+    </Panel>
+    <Panel title="Change password">
+      <form className="inline-form admin-form" onSubmit={async (event) => {
+        event.preventDefault();
+        if (newPassword !== confirmPassword) { flash("New passwords do not match"); return; }
+        try {
+          await post("/auth/change-password", { currentPassword, newPassword });
+          setCurrentPassword(""); setNewPassword(""); setConfirmPassword("");
+          flash("Password changed");
+        } catch (error) { flash(error instanceof Error ? error.message : "Could not change password"); }
+      }}>
+        <label>Current password<input required type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)}/></label>
+        <label>New password<input required minLength={8} type="password" value={newPassword} onChange={(e) => setNewPassword(e.target.value)}/></label>
+        <label>Confirm password<input required minLength={8} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}/></label>
+        <Button type="submit">Change password</Button>
+      </form>
+    </Panel>
+  </>;
 }
 
 function AnnouncePanel({ flash }: { flash: (m: string) => void }) {
@@ -827,17 +1012,38 @@ function SheikhLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
   const [editingLecture, setEditingLecture] = useState<any>(null);
   const coursesState = useLoad(() => get("/courses", { limit: 100 }), [tick]);
   const lecturesState = useLoad(() => get("/lectures", { limit: 100 }), [tick]);
+  const scheduleState = useLoad(
+    () => groupId && date ? get("/schedules", { classGroupId: groupId }) : Promise.resolve([]),
+    [groupId, date, tick],
+  );
+  const lectureScheduleState = useLoad(
+    () => editingLecture?.classGroup?._id
+      ? get("/schedules", { classGroupId: editingLecture.classGroup._id })
+      : Promise.resolve([]),
+    [editingLecture?._id, tick],
+  );
   const groups = list(coursesState.data).flatMap((course: any) =>
     (course.groups ?? [])
-      .filter((group: any) => idOf(group.sheikh) === idOf(c.user) || group.sheikh === idOf(c.user))
-      .map((group: any) => ({ ...group, courseTitle: course.title })),
+      .filter((group: any) => group.isActive !== false && (idOf(group.sheikh) === idOf(c.user) || group.sheikh === idOf(c.user)))
+      .map((group: any) => ({ ...group, courseTitle: course.title, courseSemester: course.semester })),
   );
+  const selectedGroup = groups.find((group: any) => group._id === groupId);
+  const weekdayNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+  const selectedDay = date ? weekdayNames[new Date(`${date}T00:00:00Z`).getUTCDay()] : "";
+  const applicableSchedule = list(scheduleState.data).find((schedule: any) =>
+    schedule.dayOfWeek === selectedDay && schedule.semester === selectedGroup?.courseSemester,
+  );
+  const originalLectureDate = editingLecture?.rescheduleHistory?.[0]?.fromDate ?? editingLecture?.scheduledDate;
+  const originalLectureDay = originalLectureDate
+    ? weekdayNames[new Date(originalLectureDate).getUTCDay()]
+    : "";
+  const originalSchedule = list(lectureScheduleState.data).find((schedule: any) => schedule.dayOfWeek === originalLectureDay);
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
     setSaving(true);
     try {
-      await post("/lectures", { classGroupId: groupId, topic, date, startTime, endTime });
-      setTopic(""); setDate(""); setGroupId(""); setStart("16:00"); setEnd("17:00");
+      await post("/lectures", { classGroupId: groupId, topic, date });
+      setTopic(""); setDate(""); setGroupId("");
       c.flash("Lecture created and meeting link generated");
       c.reload();
     } catch (error) {
@@ -870,9 +1076,14 @@ function SheikhLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
           <label>Assigned group<select required value={groupId} onChange={(e) => setGroupId(e.target.value)}><option value="">Choose a group</option>{groups.map((group: any) => <option key={group._id} value={group._id}>{group.courseTitle} — {group.groupName}</option>)}</select></label>
           <label>Lecture topic<input required minLength={2} maxLength={200} value={topic} onChange={(e) => setTopic(e.target.value)}/></label>
           <label>Date<input required type="date" value={date} onChange={(e) => setDate(e.target.value)}/></label>
-          <label>Start time<input required type="time" value={startTime} onChange={(e) => setStart(e.target.value)}/></label>
-          <label>End time<input required type="time" value={endTime} onChange={(e) => setEnd(e.target.value)}/></label>
-          <div className="admin-form-actions"><Button type="submit" disabled={!groupId || saving}>{saving ? "Creating…" : "Create lecture"}</Button></div>
+          {groupId && date && (scheduleState.loading
+            ? <p className="empty-note">Checking the official group schedule…</p>
+            : scheduleState.error
+              ? <p className="form-msg form-error" role="alert">{scheduleState.error}</p>
+              : applicableSchedule
+                ? <p className="empty-note">Official schedule: {applicableSchedule.dayOfWeek}, {applicableSchedule.startTime}–{applicableSchedule.endTime} • {applicableSchedule.semester}. These times will be used for the lecture.</p>
+                : <p className="form-msg form-error" role="alert">No official schedule applies to this date and semester. Please contact the Admin to establish or correct the group schedule.</p>)}
+          <div className="admin-form-actions"><Button type="submit" disabled={!groupId || !topic.trim() || !date || !applicableSchedule || scheduleState.loading || saving}>{saving ? "Creating…" : "Create lecture"}</Button></div>
         </form>}
     </Panel>
     <Panel title="My lectures">
@@ -886,7 +1097,7 @@ function SheikhLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
           actions: [
             ...(!["CANCELED", "COMPLETED"].includes(item.status) ? [{ label: "Reschedule", run: () => {
               setEditingLecture(item);
-              setDate(item.startsAt ? new Date(item.startsAt).toISOString().slice(0, 10) : "");
+              setDate(item.scheduledDate ? new Date(item.scheduledDate).toISOString().slice(0, 10) : "");
               setStart(item.startTime ?? "16:00");
               setEnd(item.endTime ?? "17:00");
             } }] : []),
@@ -894,7 +1105,17 @@ function SheikhLecturesPanel({ c, tick }: { c: Ctx; tick: number }) {
           ],
         }))} empty="No lectures have been created." flash={c.flash} reload={c.reload}/>}
     </Panel>
-    {editingLecture && <Panel title={`Reschedule ${editingLecture.topic}`}>
+    {editingLecture && <Panel title={`Exceptional reschedule: ${editingLecture.topic}`}>
+      <p className="empty-note">This changes only this lecture. The recurring Schedule managed by the Admin will not change.</p>
+      {lectureScheduleState.loading
+        ? <p className="empty-note">Loading the original recurring Schedule…</p>
+        : lectureScheduleState.error
+          ? <p className="form-msg form-error">{lectureScheduleState.error}</p>
+          : <p className="empty-note">Original recurring Schedule: {originalSchedule ? `${originalSchedule.dayOfWeek}, ${originalSchedule.startTime}–${originalSchedule.endTime} • ${originalSchedule.semester}` : "No matching Schedule entry found."}</p>}
+      {editingLecture.rescheduleHistory?.length > 0 && <div className="updates">
+        {editingLecture.rescheduleHistory.map((entry: any, index: number) => <p key={`${entry.changedAt ?? index}-${index}`}><i className="gold"/><span><b>Previous timing: {entry.fromDate ? new Date(entry.fromDate).toLocaleDateString() : ""} • {entry.fromStartTime}–{entry.fromEndTime}</b><small>{entry.reason ?? "Rescheduled"}{entry.changedAt ? ` • ${fmtDate(entry.changedAt)}` : ""}</small></span></p>)}
+      </div>}
+      <p className="empty-note">Current lecture timing: {editingLecture.startTime}–{editingLecture.endTime}. Enter the exceptional date and time for this lecture only.</p>
       <form className="inline-form admin-form admin-grid-form" onSubmit={reschedule}>
         <label>Date<input required type="date" value={date} onChange={(e) => setDate(e.target.value)}/></label>
         <label>Start time<input required type="time" value={startTime} onChange={(e) => setStart(e.target.value)}/></label>
@@ -938,7 +1159,14 @@ function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
       get("/courses", c.user.role === "PARENT" && c.child ? { studentId: idOf(c.child) } : undefined),
       get("/lectures", { upcoming: true, limit: 6, studentId: c.user.role === "PARENT" ? idOf(c.child) : undefined }),
       get("/notifications/unread-count"),
-      c.user.role === "ADMIN" ? get("/users", { limit: 1 }) : c.user.role === "STUDENT" ? get(`/academic/quran-progress/${c.user._id}`) : c.user.role === "PARENT" ? get("/auth/children") : Promise.resolve(null),
+      c.user.role === "ADMIN" ? get("/users", { limit: 1 }) :
+      c.user.role === "STUDENT" ? Promise.all([
+        get(`/academic/quran-progress/${c.user._id}`),
+        get("/academic/attendance", { studentId: c.user._id, limit: 1 }),
+        get("/notifications/announcements", { limit: 3 }),
+        get("/notifications/unread-count"),
+      ]) :
+      c.user.role === "PARENT" ? get("/auth/children") : Promise.resolve(null),
     ]);
     const v = (r: PromiseSettledResult<any>) => (r.status === "fulfilled" ? r.value : null);
     return { courses: v(courses), lectures: v(lects), unread: v(unread)?.count ?? 0, extra: v(extra) };
@@ -947,7 +1175,7 @@ function Overview({ c, setNav }: { c: Ctx; setNav: (n: string) => void }) {
   const nCourses = d ? (d.courses?.pagination?.total ?? list(d.courses).length) : "…";
   const lectures = d ? lectureRows(c, list(d.lectures)) : [];
   const cards: [string, string, string][] = !d ? [["…", "Loading", ""], ["…", "", ""], ["…", "", ""]] : {
-    Student: [[`${Math.round((Number(d.extra?.current?.completedJuzCount ?? 0) / 30) * 100)}%`, "Quran memorization", `${d.extra?.current?.completedJuzCount ?? 0} of 30 Juz`], [String(nCourses), "Enrolled courses", c.user.currentSemester ?? ""], [String(lectures.length), "Upcoming lectures", "Next 7 days"]],
+    Student: [[`${Math.round((Number(d.extra?.[0]?.current?.completedJuzCount ?? 0) / 30) * 100)}%`, "Quran memorization", `${d.extra?.[0]?.current?.completedJuzCount ?? 0} of 30 Juz`], [String(nCourses), "Enrolled courses", c.user.currentSemester ?? ""], [String(d.extra?.[3]?.count ?? d.unread ?? 0), "Unread notifications", "Messages"]],
     Parent: [[String(list(d.extra).length), "Linked children", c.child ? nm(c.child.student ?? c.child) : "Link a child below"], [String(lectures.length), "Upcoming lectures", "For selected child"], [String(d.unread), "Unread notifications", "Messages tab"]],
     Sheikh: [[String(nCourses), "Assigned courses", ""], [String(lectures.length), "Upcoming lectures", "Next sessions"], [String(d.unread), "Unread notifications", ""]],
     Admin: [[String(d.extra?.pagination?.total ?? "—"), "Users", "All roles"], [String(nCourses), "Courses", ""], [String(lectures.length), "Upcoming lectures", ""]],
@@ -1012,9 +1240,15 @@ function Dashboard({ user, setRoute, onLogout }: { user: User; setRoute:(r:Route
         <div className="welcome"><div><span className="eyebrow">{role.toUpperCase()} WORKSPACE</span><h1>Assalamu alaikum, {nm(user)}</h1><p>{user.email}</p></div><div className="date-chip"><Icon name="calendar"/><div><small>TODAY</small><b>{today}</b></div></div></div>
         {toast && <p className="form-msg form-ok toast" role="status">{toast}</p>}
         {section.custom === "overview" ? <Overview c={ctx} setNav={setNav}/> :
+         role === "Student" && section.custom === "progress" ? <StudentProgressPanel c={ctx}/> :
          section.custom === "progress" ? <ProgressPanel studentId={role === "Parent" ? childId : user._id}/> :
-         section.custom === "announce" ? <AnnouncePanel flash={flash}/> :
+         section.custom === "announce" && role === "Admin" ? <AnnouncePanel flash={flash}/> :
+         role === "Student" && section.custom === "materials" ? <StudentMaterialsPanel c={ctx} tick={tick}/> :
+         role === "Student" && section.custom === "attendance" ? <StudentAttendancePanel c={ctx}/> :
+         role === "Student" && section.custom === "lectures" ? <StudentLecturesPanel c={ctx} tick={tick}/> :
+         role === "Student" && section.custom === "announcements" ? <StudentAnnouncementsPanel c={ctx}/> :
          role === "Admin" && section.custom === "settings" ? <AdminSettingsPanel user={user} flash={flash}/> :
+         role === "Student" && section.custom === "settings" ? <StudentSettingsPanel user={user} flash={flash}/> :
          role === "Admin" && section.custom === "users" ? <AdminUsersPanel c={ctx} tick={tick}/> :
          role === "Admin" && section.custom === "courses" ? <AdminCoursesPanel c={ctx} tick={tick}/> :
          role === "Admin" && section.custom === "materials" ? <AdminMaterialsPanel c={ctx} tick={tick}/> :
