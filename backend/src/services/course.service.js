@@ -71,8 +71,8 @@ export async function deleteCourse(admin, courseId) {
 async function attachCourseDetails(courses, { forAdminOrSheikh, studentId }) {
   const ids = courses.map((c) => c._id);
   const [groups, assignments, enrollments] = await Promise.all([
-    ClassGroup.find({ course: { $in: ids } }).select('course groupName maxStudents currentEnrolled sheikh isActive').lean(),
-    CourseAssignment.find({ course: { $in: ids }, isActive: true }).populate('sheikh', 'fullName specialization').lean(),
+    ClassGroup.find({ course: { $in: ids } }).select('course groupName maxStudents currentEnrolled sheikh isActive').populate('sheikh', 'fullName qualification specialization ijazahDetails').lean(),
+    CourseAssignment.find({ course: { $in: ids }, isActive: true }).populate('sheikh', 'fullName qualification specialization ijazahDetails').lean(),
     studentId ? Enrollment.find({ student: studentId, course: { $in: ids }, status: EnrollmentStatus.ACTIVE }).select('course classGroup').lean() : [],
   ]);
   const myGroupByCourse = new Map(enrollments.map((e) => [String(e.course), String(e.classGroup)]));
@@ -160,7 +160,35 @@ export async function updateGroup(admin, groupId, data) {
   if (!group) throw new AppError('Class group not found', 404);
   const before = snapshot(group);
   group.set(Object.fromEntries(['groupName', 'maxStudents', 'isActive'].filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
-  if (data.sheikhId !== undefined) group.sheikh = data.sheikhId || undefined; // validated against the course assignment
+  if (data.sheikhId !== undefined) {
+    if (data.sheikhId) {
+      const [sheikh, course] = await Promise.all([
+        Sheikh.findOne({ _id: data.sheikhId, isActive: true }),
+        Course.findById(group.course),
+      ]);
+      if (!sheikh) throw new AppError('Active Sheikh not found', 404);
+      if (!course) throw new AppError('Course not found', 404);
+      assertQualified(sheikh, course);
+
+      const ownSchedules = await Schedule.find({ classGroup: group._id }).lean();
+      if (ownSchedules.length) {
+        const ownGroupIds = await ClassGroup.find({ sheikh: sheikh._id, _id: { $ne: group._id } }).distinct('_id');
+        if (ownGroupIds.length) {
+          for (const ownSchedule of ownSchedules) {
+            const clashes = await Schedule.find({
+              classGroup: { $in: ownGroupIds },
+              semester: ownSchedule.semester,
+              dayOfWeek: ownSchedule.dayOfWeek,
+              startTime: { $lt: ownSchedule.endTime },
+              endTime: { $gt: ownSchedule.startTime },
+            }).lean();
+            if (clashes.length) throw new AppError('Sheikh has a scheduling conflict with this class group', 409, { clashes });
+          }
+        }
+      }
+    }
+    group.sheikh = data.sheikhId || undefined; // ClassGroup pre-validate confirms course assignment
+  }
   await group.save();
   await recordAudit({ action: AuditAction.COURSE_UPDATED, entityType: AuditEntity.ClassGroup, entityId: group._id, entityLabel: group.groupName, before, after: group });
   return group.toJSON();
@@ -196,6 +224,28 @@ export async function assignSheikh(admin, { sheikhId, courseId, groupIds }) {
   if (!sheikh) throw new AppError('Active Sheikh not found', 404);
   if (!course) throw new AppError('Course not found', 404);
   assertQualified(sheikh, course);
+
+  const targetGroups = await ClassGroup.find(
+    groupIds?.length ? { course: course._id, _id: { $in: groupIds } } : { course: course._id, $or: [{ sheikh: { $exists: false } }, { sheikh: null }] },
+  ).select('_id').lean();
+  if (!targetGroups.length) throw new AppError('No eligible class groups found for this assignment', 409);
+
+  const targetIds = targetGroups.map((g) => g._id);
+  const targetSchedules = await Schedule.find({ classGroup: { $in: targetIds } }).lean();
+  for (const targetSchedule of targetSchedules) {
+    const ownGroups = await ClassGroup.find({ sheikh: sheikh._id, _id: { $nin: targetIds } }).select('_id').lean();
+    const ownGroupIds = ownGroups.map((g) => g._id);
+    if (ownGroupIds.length) {
+      const clashes = await Schedule.find({
+        classGroup: { $in: ownGroupIds },
+        semester: targetSchedule.semester,
+        dayOfWeek: targetSchedule.dayOfWeek,
+        startTime: { $lt: targetSchedule.endTime },
+        endTime: { $gt: targetSchedule.startTime },
+      }).lean();
+      if (clashes.length) throw new AppError('Sheikh has a scheduling conflict with this assignment', 409, { clashes });
+    }
+  }
 
   let assignment = await CourseAssignment.findOne({ course: course._id, sheikh: sheikh._id });
   if (assignment?.isActive) throw new AppError('Sheikh is already assigned to this course', 409);
@@ -256,6 +306,54 @@ export async function enrollStudent(admin, { studentId, classGroupId }) {
 
   await recordAudit({ action: AuditAction.STUDENT_ENROLLED, entityType: AuditEntity.Enrollment, entityId: enrollment._id, entityLabel: `${student.fullName} -> ${course.title} / ${group.groupName}`, after: enrollment });
   return enrollment.toJSON();
+}
+
+export async function moveStudent(admin, enrollmentId, classGroupId) {
+  const enrollment = await Enrollment.findOne({ _id: enrollmentId, status: EnrollmentStatus.ACTIVE }).populate('student', 'fullName');
+  if (!enrollment) throw new AppError('Active enrollment not found', 404);
+  const target = await ClassGroup.findById(classGroupId);
+  if (!target || !target.isActive) throw new AppError('Active class group not found', 404);
+  if (String(target._id) === String(enrollment.classGroup)) throw new AppError('Student is already in this class group', 409);
+
+  const [targetCourse, sourceCourse] = await Promise.all([
+    Course.findById(target.course),
+    Course.findById(enrollment.course),
+  ]);
+  if (!targetCourse?.isActive) throw new AppError('Target course is not active', 409);
+  if (String(target.course) !== String(enrollment.course)) {
+    throw new AppError('Use enrollment for assigning a student to a different course', 409);
+  }
+  if (!target.hasAvailableSeat()) throw new AppError('No available seats in the target class', 409);
+
+  const clashes = (await Schedule.findConflictsForStudent(enrollment.student._id, target._id))
+    .filter((schedule) => String(schedule.classGroup) !== String(enrollment.classGroup));
+  if (clashes.length) throw new AppError("Schedule conflict: the target class overlaps with the student's existing schedule", 409, { clashes });
+
+  const moved = await withTransaction(async (session) => {
+    const reserved = await ClassGroup.reserveSeat(target._id, { session });
+    if (!reserved) throw new AppError('No available seats in the target class', 409);
+    enrollment.status = EnrollmentStatus.DROPPED;
+    enrollment.endedAt = new Date();
+    await enrollment.save({ session });
+    await ClassGroup.releaseSeat(enrollment.classGroup, { session });
+    const [created] = await Enrollment.create([{
+      student: enrollment.student._id,
+      classGroup: target._id,
+      course: targetCourse._id,
+      enrolledBy: admin._id,
+    }], { session });
+    return created;
+  });
+
+  await recordAudit({
+    action: AuditAction.STUDENT_UNENROLLED,
+    entityType: AuditEntity.Enrollment,
+    entityId: moved._id,
+    entityLabel: `${enrollment.student.fullName}: moved to ${sourceCourse?.title ?? 'course'} / ${target.groupName}`,
+    before: { classGroup: enrollment.classGroup, status: EnrollmentStatus.ACTIVE },
+    after: moved,
+  });
+  return moved.toJSON();
 }
 
 export async function unenrollStudent(admin, enrollmentId) {

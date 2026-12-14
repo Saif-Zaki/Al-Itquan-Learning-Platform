@@ -21,3 +21,5 @@ export const unassignSheikh = asyncHandler(async (req, res) =>
 
 export const enroll = asyncHandler(async (req, res) => sendCreated(res, await courses.enrollStudent(req.user, req.body), 'Student enrolled'));
 export const unenroll = asyncHandler(async (req, res) => sendSuccess(res, await courses.unenrollStudent(req.user, req.params.enrollmentId), 'Student unenrolled'));
+export const moveEnrollment = asyncHandler(async (req, res) =>
+  sendSuccess(res, await courses.moveStudent(req.user, req.params.enrollmentId, req.body.classGroupId), 'Student moved'));

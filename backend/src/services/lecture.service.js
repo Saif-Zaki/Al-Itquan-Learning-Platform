@@ -5,11 +5,13 @@ import AppError from '../utils/AppError.js';
 import { escapeRegex, toBool } from '../utils/helpers.js';
 import { parsePagination, paginated } from '../utils/response.js';
 import { formatLocal } from '../utils/time.js';
-import { OnlineLecture, ClassGroup } from '../models/index.js';
+import { OnlineLecture, ClassGroup, Schedule } from '../models/index.js';
 import { recordAudit } from '../middleware/auditLogger.js';
 import { notifyGroupScheduleChange } from './notification.service.js';
 import { resolveGroupIdsFor } from './schedule.service.js';
-import { AuditAction, AuditEntity, LectureStatus } from '../constants/enums.js';
+import { AuditAction, AuditEntity, LectureStatus, UserRole } from '../constants/enums.js';
+import { DateTime } from 'luxon';
+import { toMinutes } from '../utils/time.js';
 
 // ---- Meet providers (FR-20, UC-22) --------------------------------------------------------------
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -105,11 +107,39 @@ const syncProvider = async (operation, payload) => {
 const lectureLabel = (lecture) => `"${lecture.topic}" on ${formatLocal(lecture.startsAt, env.schoolTimezone)}`;
 
 // ---- FR-25 / UC-22 Create, reschedule, cancel (Admin) -------------------------------------------
-export async function createLecture(admin, { classGroupId, topic, date, startTime, endTime }) {
+async function assertLectureActorCanManage(user, lecture) {
+  if (user.role !== UserRole.SHEIKH) throw new AppError('Forbidden', 403);
+  const group = await ClassGroup.findById(lecture.classGroup).select('sheikh').lean();
+  if (!group?.sheikh || String(group.sheikh) !== String(user._id)) {
+    throw new AppError('You are not assigned to teach this class group', 403);
+  }
+}
+
+async function validateAgainstOfficialSchedule(groupId, date, startTime, endTime) {
+  const schedule = await Schedule.findOne({ classGroup: groupId }).lean();
+  if (!schedule) throw new AppError('The class group does not have an official schedule', 409);
+  const day = DateTime.fromJSDate(new Date(date), { zone: 'utc' }).setZone(env.schoolTimezone).weekday;
+  const dayNames = ['MONDAY', 'TUESDAY', 'WEDNESDAY', 'THURSDAY', 'FRIDAY', 'SATURDAY', 'SUNDAY'];
+  if (schedule.dayOfWeek !== dayNames[day - 1]) {
+    throw new AppError(`Lecture date must fall on the official schedule day (${schedule.dayOfWeek})`, 409);
+  }
+  if (toMinutes(startTime) < toMinutes(schedule.startTime) || toMinutes(endTime) > toMinutes(schedule.endTime)) {
+    throw new AppError(`Lecture time must fit within the official schedule (${schedule.startTime}-${schedule.endTime})`, 409);
+  }
+}
+
+export async function createLecture(actor, { classGroupId, topic, date, startTime, endTime }) {
+  if (actor.role !== UserRole.SHEIKH) throw new AppError('Only Sheikhs may create online lectures', 403);
   const group = await ClassGroup.findById(classGroupId).populate('course', 'title');
   if (!group || !group.isActive) throw new AppError('Active class group not found', 404);
+  if (actor.role === UserRole.SHEIKH) {
+    if (!group.sheikh || String(group.sheikh) !== String(actor._id)) {
+      throw new AppError('You are not assigned to teach this class group', 403);
+    }
+  }
+  await validateAgainstOfficialSchedule(group._id, date, startTime, endTime);
 
-  const lecture = new OnlineLecture({ classGroup: group._id, createdBy: admin._id, topic, scheduledDate: date, startTime, endTime });
+  const lecture = new OnlineLecture({ classGroup: group._id, createdBy: actor._id, topic, scheduledDate: date, startTime, endTime });
   await lecture.save(); // validates the time window and rejects group / Sheikh overlaps (409)
   try {
     await lecture.generateMeetLink(); // FR-20: automatic link for every scheduled online lecture
@@ -119,15 +149,22 @@ export async function createLecture(admin, { classGroupId, topic, date, startTim
   }
 
   await recordAudit({ action: AuditAction.LECTURE_CREATED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: `${group.course.title} / ${group.groupName}: ${lectureLabel(lecture)}`, after: lecture });
+  await notifyGroupScheduleChange(
+    group._id,
+    { title: 'New online lecture', message: `${lecture.topic} is scheduled for ${lectureLabel(lecture)}.`, relatedModel: 'OnlineLecture', relatedId: lecture._id },
+    { dedupePrefix: `LECTURE-CREATE:${lecture._id}` },
+  );
   return { ...lecture.toJSON(), meetLinkReady: true };
 }
 
-export async function rescheduleLecture(admin, lectureId, { date, startTime, endTime, reason }) {
+export async function rescheduleLecture(actor, lectureId, { date, startTime, endTime, reason }) {
   const lecture = await OnlineLecture.findById(lectureId).select('+googleEventId');
   if (!lecture) throw new AppError('Lecture not found', 404);
+  await assertLectureActorCanManage(actor, lecture);
+  await validateAgainstOfficialSchedule(lecture.classGroup, date, startTime, endTime);
   const before = { scheduledDate: lecture.scheduledDate, startTime: lecture.startTime, endTime: lecture.endTime, status: lecture.status };
 
-  await lecture.reschedule({ date, startTime, endTime, changedBy: admin._id, reason }); // conflict re-check runs on save
+  await lecture.reschedule({ date, startTime, endTime, changedBy: actor._id, reason }); // conflict re-check runs on save
   await syncProvider('updateMeeting', { eventId: lecture.googleEventId, startsAt: lecture.startsAt, endsAt: lecture.endsAt });
 
   await recordAudit({ action: AuditAction.LECTURE_RESCHEDULED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: lecture.topic, before, after: { scheduledDate: lecture.scheduledDate, startTime: lecture.startTime, endTime: lecture.endTime, status: lecture.status }, metadata: { reason } });
@@ -139,12 +176,13 @@ export async function rescheduleLecture(admin, lectureId, { date, startTime, end
   return lecture.toJSON();
 }
 
-export async function cancelLecture(admin, lectureId, { reason } = {}) {
+export async function cancelLecture(actor, lectureId, { reason } = {}) {
   const lecture = await OnlineLecture.findById(lectureId).select('+googleEventId');
   if (!lecture) throw new AppError('Lecture not found', 404);
+  await assertLectureActorCanManage(actor, lecture);
   const before = { status: lecture.status };
 
-  await lecture.cancel({ canceledBy: admin._id, reason });
+  await lecture.cancel({ canceledBy: actor._id, reason });
   await syncProvider('cancelMeeting', { eventId: lecture.googleEventId });
 
   await recordAudit({ action: AuditAction.LECTURE_CANCELED, entityType: AuditEntity.OnlineLecture, entityId: lecture._id, entityLabel: lecture.topic, before, after: { status: lecture.status }, metadata: { reason } });

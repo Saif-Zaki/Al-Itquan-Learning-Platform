@@ -32,6 +32,7 @@ router.post('/', authorize('Admin'), validate({ body: courseBody }), c.create);
 // enrollment (FR-09)
 router.post('/enrollments', authorize('Admin'), validate({ body: z.object({ studentId: objectId, classGroupId: objectId }) }), c.enroll);
 router.delete('/enrollments/:enrollmentId', authorize('Admin'), validate({ params: idParam('enrollmentId') }), c.unenroll);
+router.patch('/enrollments/:enrollmentId', authorize('Admin'), validate({ params: idParam('enrollmentId'), body: z.object({ classGroupId: objectId }) }), c.moveEnrollment);
 
 // class groups
 router.patch(

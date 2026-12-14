@@ -17,7 +17,7 @@ router.get(
 );
 router.post(
   '/',
-  authorize('Admin'),
+  authorize('Sheikh'),
   validate({ body: z.object({ classGroupId: objectId, topic: str(2, 200), date: isoDay, startTime: hhmm, endTime: hhmm }) }),
   c.create,
 );
@@ -25,11 +25,11 @@ router.get('/:id', validate({ params: idParam() }), c.get);
 router.post('/:id/join', authorize('Student', 'Sheikh'), validate({ params: idParam() }), c.join); // FR-22
 router.post(
   '/:id/reschedule',
-  authorize('Admin'),
+  authorize('Sheikh'),
   validate({ params: idParam(), body: z.object({ date: isoDay, startTime: hhmm, endTime: hhmm, reason: z.string().trim().max(500).optional() }) }),
   c.reschedule,
 );
-router.post('/:id/cancel', authorize('Admin'), validate({ params: idParam(), body: z.object({ reason: z.string().trim().max(500).optional() }) }), c.cancel);
+router.post('/:id/cancel', authorize('Sheikh'), validate({ params: idParam(), body: z.object({ reason: z.string().trim().max(500).optional() }) }), c.cancel);
 
 // FR-16 attendance for a lecture
 router.get('/:id/attendance', authorize('Sheikh'), validate({ params: idParam() }), c.attendanceSheet);
