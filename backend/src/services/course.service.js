@@ -133,7 +133,7 @@ export async function listCourses(user, query = {}) {
   if (studentId) filter._id = { $in: await Enrollment.distinct('course', { student: studentId, status: EnrollmentStatus.ACTIVE }) };
 
   const [courses, total] = await Promise.all([
-    Course.find(filter).sort({ semester: -1, title: 1 }).skip(pg.skip).limit(pg.limit).lean(),
+    Course.find(filter).populate('branch', 'name code').sort({ semester: -1, title: 1 }).skip(pg.skip).limit(pg.limit).lean(),
     Course.countDocuments(filter),
   ]);
   const items = await attachCourseDetails(courses, { forAdminOrSheikh: !studentId, studentId });

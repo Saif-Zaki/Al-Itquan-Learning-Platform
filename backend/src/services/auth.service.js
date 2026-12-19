@@ -225,7 +225,7 @@ export async function listUsers(query = {}) {
     filter.$or = [{ fullName: rx }, { email: rx }];
   }
   const [items, total] = await Promise.all([
-    User.find(filter).sort({ createdAt: -1 }).skip(pg.skip).limit(pg.limit),
+    User.find(filter).populate('branch', 'name code').sort({ createdAt: -1 }).skip(pg.skip).limit(pg.limit),
     User.countDocuments(filter),
   ]);
   return paginated(items.map((u) => u.toJSON()), pg, total);

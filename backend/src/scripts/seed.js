@@ -1,7 +1,7 @@
 import { DateTime } from 'luxon';
 import env from '../config/env.js';
 import { connectDB, disconnectDB } from '../config/db.js';
-import { Admin, Announcement, ClassGroup, Course, Enrollment, Evaluation, OnlineLecture, QuranProgress, RevisionRecord, Schedule, User } from '../models/index.js';
+import { Admin, Announcement, Branch, ClassGroup, Course, Enrollment, Evaluation, OnlineLecture, QuranProgress, RevisionRecord, Schedule, User } from '../models/index.js';
 import { AdminLevel, UserRole } from '../constants/enums.js';
 import { auditContext } from '../middleware/auditLogger.js';
 import * as auth from '../services/auth.service.js';
@@ -87,10 +87,19 @@ try {
   await connectDB();
   const admin = await ensureAdmin();
 
+  // ---------- branches (NFR-09 multi-branch) ----------
+  const ensureBranch = async (data) =>
+    (await Branch.findOne({ code: data.code })) ?? (await Branch.create(data));
+  const branches = {
+    cairo: await ensureBranch({ name: 'Main Campus — Cairo', code: 'CAI-01', address: 'Nasr City, Cairo, Egypt', phone: '+20 100 234 5678', timezone: 'Africa/Cairo' }),
+    alex: await ensureBranch({ name: 'Alexandria Branch', code: 'ALX-01', address: 'Smouha, Alexandria, Egypt', phone: '+20 100 987 6543', timezone: 'Africa/Cairo' }),
+    online: await ensureBranch({ name: 'Online Global Academy', code: 'ONL-01', address: 'Virtual Campus (Worldwide)', timezone: 'UTC' }),
+  };
+
   // ---------- users ----------
   const sheikhs = {
-    abdullah: await ensureUser(admin, UserRole.SHEIKH, { fullName: 'الشيخ عبد الله الحربي (Sheikh Abdullah Al-Harbi)', email: 'sheikh.abdullah@alitqan.test', phone: '+20 100 111 2233', qualification: 'Ijazah in Quran recitation (Hafs ʿan ʿĀṣim) — Al-Azhar', specialization: 'Quran memorization (Hifz)', ijazahDetails: 'Connected chain of transmission to the Prophet ﷺ' }),
-    yusuf: await ensureUser(admin, UserRole.SHEIKH, { fullName: 'الشيخ يوسف القرشي (Sheikh Yusuf Al-Qurashi)', email: 'sheikh.yusuf@alitqan.test', phone: '+20 100 222 3344', qualification: 'BA in Qiraat and Tajweed — Al-Azhar', specialization: 'Tajweed and Qiraat', ijazahDetails: 'Ijazah in Tajweed' }),
+    abdullah: await ensureUser(admin, UserRole.SHEIKH, { fullName: 'الشيخ عبد الله الحربي (Sheikh Abdullah Al-Harbi)', email: 'sheikh.abdullah@alitqan.test', phone: '+20 100 111 2233', branch: branches.cairo._id, qualification: 'Ijazah in Quran recitation (Hafs ʿan ʿĀṣim) — Al-Azhar', specialization: 'Quran memorization (Hifz)', ijazahDetails: 'Connected chain of transmission to the Prophet ﷺ' }),
+    yusuf: await ensureUser(admin, UserRole.SHEIKH, { fullName: 'الشيخ يوسف القرشي (Sheikh Yusuf Al-Qurashi)', email: 'sheikh.yusuf@alitqan.test', phone: '+20 100 222 3344', branch: branches.online._id, qualification: 'BA in Qiraat and Tajweed — Al-Azhar', specialization: 'Tajweed and Qiraat', ijazahDetails: 'Ijazah in Tajweed' }),
   };
   const studentData = [
     ['omar', 'عمر الحربي (Omar Al-Harbi)', 'omar.harbi@alitqan.test'],
@@ -115,8 +124,8 @@ try {
     (await Course.findOne({ title: data.title, semester: SEMESTER })) ??
     (await runAs(admin, () => courses.createCourse(admin, { ...data, semester: SEMESTER })).then((c) => Course.findById(c._id ?? c.id)));
 
-  const hifz = await ensureCourse({ title: 'تحفيظ جزء عمّ — Hifz of Juz Amma', description: 'Memorization of Juz Amma with weekly revision.', category: 'QURAN_MEMORIZATION', totalCapacity: 20, groups: [{ groupName: 'Group A', maxStudents: 10 }, { groupName: 'Group B', maxStudents: 10 }] });
-  const tajweed = await ensureCourse({ title: 'أحكام التجويد — Tajweed Fundamentals', description: 'Rules of Tajweed with live recitation practice.', category: 'TAJWEED', totalCapacity: 10, groups: [{ groupName: 'Group A', maxStudents: 10 }] });
+  const hifz = await ensureCourse({ title: 'تحفيظ جزء عمّ — Hifz of Juz Amma', description: 'Memorization of Juz Amma with weekly revision.', category: 'QURAN_MEMORIZATION', branch: branches.cairo._id, totalCapacity: 20, groups: [{ groupName: 'Group A', maxStudents: 10 }, { groupName: 'Group B', maxStudents: 10 }] });
+  const tajweed = await ensureCourse({ title: 'أحكام التجويد — Tajweed Fundamentals', description: 'Rules of Tajweed with live recitation practice.', category: 'TAJWEED', branch: branches.online._id, totalCapacity: 10, groups: [{ groupName: 'Group A', maxStudents: 10 }] });
 
   const groupOf = (course, name = 'Group A') => ClassGroup.findOne({ course: course._id, groupName: name });
   const hifzA = await groupOf(hifz);

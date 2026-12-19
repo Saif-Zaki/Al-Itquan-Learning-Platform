@@ -5,6 +5,10 @@ import { Branch, Course, User } from '../models/index.js';
 import { recordAudit } from '../middleware/auditLogger.js';
 import { AuditAction, AuditEntity } from '../constants/enums.js';
 
+export async function listPublicBranches() {
+  return Branch.find({ isActive: true }).select('name code timezone').sort({ name: 1 }).lean();
+}
+
 export async function listBranches(query = {}) {
   const pg = parsePagination(query, { defaultLimit: 50 });
   const filter = {};

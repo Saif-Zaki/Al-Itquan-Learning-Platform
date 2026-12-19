@@ -42,9 +42,45 @@ export const post = <T = any>(path: string, body?: unknown) => api<T>("POST", pa
 
 export type Role = "Student" | "Parent" | "Sheikh" | "Admin";
 export type User = { id: string; _id?: string; fullName: string; email: string; role: "STUDENT" | "PARENT" | "SHEIKH" | "ADMIN"; [k: string]: any };
-export type QuranSurah = { number: number; name: string; ayahCount: number };
-export type QuranAyah = { number: number; numberInSurah: number; juz: number; arabic: string; translation: string; audioUrl: string; tafsir: string };
-export type QuranReading = { number: number; name: string; englishName: string; englishNameTranslation: string; revelationType: string; numberOfAyahs: number; ayahs: QuranAyah[] };
+export type Branch = { _id?: string; id?: string; name: string; code: string; address?: string; phone?: string; timezone?: string; isActive?: boolean; usersCount?: number; coursesCount?: number };
+export type QuranSurah = {
+  number: number;
+  name: string;
+  englishName?: string;
+  arabicName?: string;
+  englishNameTranslation?: string;
+  revelationType?: "Meccan" | "Medinan" | string;
+  ayahCount: number;
+  juzStart?: number;
+};
+export type QuranAyah = {
+  number: number;
+  numberInSurah: number;
+  juz: number;
+  page?: number;
+  hizbQuarter?: number;
+  sajda?: boolean;
+  arabic: string;
+  translation: string;
+  audioUrl: string;
+  tafsir: string;
+  surah?: { number: number; name?: string; englishName: string; englishNameTranslation: string };
+};
+export type QuranReading = {
+  number: number;
+  name: string;
+  englishName: string;
+  englishNameTranslation: string;
+  revelationType: string;
+  numberOfAyahs: number;
+  reciter?: string;
+  translationEdition?: string;
+  tafsirEdition?: string;
+  ayahs: QuranAyah[];
+};
+export type QuranJuzReading = { number: number; ayahs: QuranAyah[] };
+export type QuranEdition = { id: string; name: string; arabicName: string };
+export type QuranEditions = { reciters: QuranEdition[]; translations: QuranEdition[]; tafsirs: QuranEdition[] };
 export type QuranSearchMatch = { number: number; numberInSurah: number; text: string; surah: { number: number; englishName: string; englishNameTranslation: string } };
 
 export const roleLabel = (r: User["role"]): Role => ({ STUDENT: "Student", PARENT: "Parent", SHEIKH: "Sheikh", ADMIN: "Admin" }[r] as Role);
@@ -59,8 +95,20 @@ export const auth = {
   resetWithOtp: (email: string, otp: string, newPassword: string) => post("/auth/reset-password", { email, otp, newPassword }),
 };
 
+export const branchesApi = {
+  listPublic: () => get<Branch[]>("/branches/public"),
+  list: (query?: Query) => get<{ items: Branch[]; pagination?: any }>("/branches", query),
+  create: (data: Partial<Branch>) => post<Branch>("/branches", data),
+  update: (id: string, data: Partial<Branch>) => api<Branch>("PATCH", `/branches/${id}`, data),
+  remove: (id: string) => api("DELETE", `/branches/${id}`),
+};
+
 export const quranApi = {
   surahs: () => get<QuranSurah[]>("/quran/surahs"),
-  surah: (number: number) => get<QuranReading>(`/quran/surahs/${number}`),
+  editions: () => get<QuranEditions>("/quran/editions"),
+  surah: (number: number, opts?: { reciter?: string; translation?: string; tafsir?: string }) =>
+    get<QuranReading>(`/quran/surahs/${number}`, opts),
+  juz: (number: number, opts?: { translation?: string }) =>
+    get<QuranJuzReading>(`/quran/juz/${number}`, opts),
   search: (query: string) => get<{ count: number; matches: QuranSearchMatch[] }>("/quran/search", { query }),
 };

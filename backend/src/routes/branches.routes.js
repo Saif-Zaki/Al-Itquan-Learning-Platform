@@ -7,6 +7,9 @@ import * as c from '../controllers/branches.controller.js';
 import { boolish, idParam, paging, str } from './schemas.js';
 
 const router = Router();
+// Public read-only list of active branches (name, code, timezone) for the registration form (NFR-09, NFR-11).
+router.get('/public', c.listPublic);
+
 router.use(authenticate, auditContext);
 
 const branchBody = z.object({
