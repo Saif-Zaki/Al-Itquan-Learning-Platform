@@ -21,9 +21,12 @@ async function describe(schedule) {
 export async function createSchedule(admin, { classGroupId, semester, dayOfWeek, startTime, endTime }) {
   const group = await ClassGroup.findById(classGroupId).populate('course', 'semester title');
   if (!group) throw new AppError('Class group not found', 404);
-  if (await Schedule.exists({ classGroup: group._id })) throw new AppError('This class group already has a schedule. Update it instead.', 409);
+  const scheduleSemester = semester ?? group.course.semester;
+  if (await Schedule.exists({ classGroup: group._id, semester: scheduleSemester, dayOfWeek, startTime })) {
+    throw new AppError('This class group already has a schedule slot with that day and start time', 409);
+  }
 
-  const schedule = new Schedule({ classGroup: group._id, semester: semester ?? group.course.semester, dayOfWeek, startTime, endTime, createdBy: admin._id });
+  const schedule = new Schedule({ classGroup: group._id, semester: scheduleSemester, dayOfWeek, startTime, endTime, createdBy: admin._id });
   await schedule.validate();
 
   // validateConflict(): Sheikh, Student and ClassGroup overlaps (409 with the clashing items listed)

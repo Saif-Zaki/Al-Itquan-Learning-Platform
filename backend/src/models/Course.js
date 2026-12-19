@@ -16,6 +16,7 @@ const courseSchema = new Schema(
       validate: { validator: Number.isInteger, message: 'Total capacity must be a whole number' },
     },
     semester: { type: String, required: [true, 'Semester is required'], trim: true, maxlength: 50 },
+    branch: { type: Schema.Types.ObjectId, ref: 'Branch', index: true }, // optional multi-branch link (NFR-09)
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Admin 1 --manages--> 0..* Course
     isActive: { type: Boolean, default: true },
   },

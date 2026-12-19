@@ -17,6 +17,7 @@ const CHANGEABLE_STATUSES = [LectureStatus.SCHEDULED, LectureStatus.RESCHEDULED]
 const lectureSchema = new Schema(
   {
     classGroup: { type: Schema.Types.ObjectId, ref: 'ClassGroup', required: true, index: true },
+    schedule: { type: Schema.Types.ObjectId, ref: 'Schedule' },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true }, // Assigned Sheikh
     topic: { type: String, required: [true, 'Topic is required'], trim: true, minlength: 2, maxlength: 200 },
     scheduledDate: { type: Date, required: true, set: normalizeToUtcDay },

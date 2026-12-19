@@ -17,7 +17,7 @@ const MODEL_BY_ROLE = {
   [UserRole.PARENT]: Parent,
 };
 const SELF_REGISTER_ROLES = [UserRole.STUDENT, UserRole.SHEIKH, UserRole.PARENT];
-const COMMON_FIELDS = ['fullName', 'phone'];
+const COMMON_FIELDS = ['fullName', 'phone', 'branch'];
 const ROLE_FIELDS = {
   [UserRole.ADMIN]: ['adminLevel'],
   [UserRole.SHEIKH]: ['qualification', 'specialization', 'ijazahDetails'],
@@ -82,24 +82,42 @@ export async function changePassword(userId, currentPassword, newPassword) {
  * production when SMTP is not configured, so the flow can be exercised without a mail server.
  */
 export async function requestPasswordReset(email) {
+  const emailEnabled = env.resend.enabled || env.smtp.enabled;
+  if (env.isProd && !emailEnabled) {
+    throw new AppError('Password-reset email is temporarily unavailable', 503);
+  }
   const user = await User.findOne({ email: String(email ?? '').toLowerCase().trim() });
   if (!user || !user.canLogin()) return { delivered: false };
 
-  const rawToken = user.createPasswordResetToken();
+  const otp = user.createPasswordResetOtp();
   await user.save({ validateBeforeSave: false });
 
-  const link = `${env.clientUrl}/reset-password?token=${rawToken}`;
-  const { delivered } = await sendMail({
-    to: user.email,
-    subject: 'Reset your Quran School password',
-    text: `Hello ${user.fullName},\n\nUse the link below to choose a new password. It expires in ${env.passwordResetExpiresMinutes} minutes.\n\n${link}\n\nIf you did not request this, ignore this message.`,
-  });
-  return { delivered, ...(!env.isProd && !delivered ? { devResetToken: rawToken } : {}) };
+  try {
+    const { delivered } = await sendMail({
+      to: user.email,
+      subject: 'Your Quran School password reset code',
+      text: `Hello ${user.fullName},\n\nYour password reset code is ${otp}. It expires in ${env.passwordResetExpiresMinutes} minutes.\n\nIf you did not request this, ignore this message.`,
+    });
+    return { delivered, ...(!env.isProd && !delivered ? { devResetCode: otp } : {}) };
+  } catch (error) {
+    user.passwordResetTokenHash = undefined;
+    user.passwordResetExpires = undefined;
+    await user.save({ validateBeforeSave: false });
+    throw error;
+  }
 }
 
 export async function resetPassword(rawToken, newPassword) {
   const user = await User.findByResetToken(rawToken);
   if (!user) throw new AppError('Reset link is invalid or has expired', 400);
+  await user.setPassword(newPassword);
+  await user.save();
+  return { reset: true };
+}
+
+export async function resetPasswordWithOtp(email, otp, newPassword) {
+  const user = await User.findByPasswordResetOtp(email, otp);
+  if (!user) throw new AppError('Reset code is invalid or has expired', 400);
   await user.setPassword(newPassword);
   await user.save();
   return { reset: true };
@@ -134,7 +152,15 @@ export async function updateUser(admin, userId, data) {
   assertCanManage(admin, user);
 
   const before = snapshot(user);
-  user.set(pick(data, [...COMMON_FIELDS, ...ROLE_FIELDS[user.role]]));
+  if (data.adminLevel !== undefined && admin.adminLevel !== AdminLevel.SUPER) {
+    throw new AppError('Only a super admin can change admin level', 403);
+  }
+  const roleFields = user.role === UserRole.ADMIN && admin.adminLevel !== AdminLevel.SUPER
+    ? ROLE_FIELDS[user.role].filter((f) => f !== 'adminLevel')
+    : ROLE_FIELDS[user.role];
+  const updates = pick(data, [...COMMON_FIELDS, ...roleFields]);
+  if (updates.branch === null) { user.branch = undefined; delete updates.branch; }
+  user.set(updates);
   if (data.email) user.email = data.email;
   if (data.password) await user.setPassword(data.password);
   await user.save();
@@ -191,6 +217,7 @@ export async function listUsers(query = {}) {
   const pg = parsePagination(query);
   const filter = {};
   if (query.role) filter.role = String(query.role).toUpperCase();
+  if (query.branch) filter.branch = query.branch;
   const active = toBool(query.isActive);
   if (active !== undefined) filter.isActive = active;
   if (query.search) {
@@ -211,46 +238,109 @@ export async function getUserById(userId) {
 }
 
 // ---- FR-05 Child account linking (UC-05, SD-05) -------------------------------------------------
-export async function linkChildAccount(parent, studentEmail) {
+export async function linkChildAccount(parent, studentEmail, { autoApprove = false } = {}) {
   const student = await Student.findOne({ email: String(studentEmail ?? '').toLowerCase().trim(), isActive: true });
   if (!student) throw new AppError('No active student account found with this e-mail', 404);
 
   let link = await ParentChildLink.findOne({ parent: parent._id, student: student._id });
-  if (link?.isActive) throw new AppError('This student is already linked to your account', 409);
+  if (link?.isActive && link.status !== 'PENDING' && link.status !== 'REJECTED') {
+    throw new AppError('This student is already linked to your account', 409);
+  }
+  if (link?.status === 'PENDING' && !autoApprove) {
+    throw new AppError('A link request is already pending for this student', 409);
+  }
+
+  const nextStatus = autoApprove ? 'APPROVED' : 'PENDING';
+  const nextActive = autoApprove;
   if (link) {
-    link.isActive = true;
+    link.status = nextStatus;
+    link.isActive = nextActive;
     link.linkedAt = new Date();
+    link.respondedAt = autoApprove ? new Date() : undefined;
     await link.save();
   } else {
-    link = await ParentChildLink.create({ parent: parent._id, student: student._id });
+    link = await ParentChildLink.create({
+      parent: parent._id,
+      student: student._id,
+      status: nextStatus,
+      isActive: nextActive,
+      respondedAt: autoApprove ? new Date() : undefined,
+    });
   }
 
   await notifyUser(student._id, {
     type: NotificationType.LINK,
-    title: 'Parent account linked',
-    message: `${parent.fullName} (${parent.relationType?.toLowerCase() ?? 'guardian'}) linked their account to yours.`,
+    title: autoApprove ? 'Parent account linked' : 'Parent link request',
+    message: autoApprove
+      ? `${parent.fullName} (${parent.relationType?.toLowerCase() ?? 'guardian'}) linked their account to yours.`
+      : `${parent.fullName} (${parent.relationType?.toLowerCase() ?? 'guardian'}) requested to link their account to yours. Open Linked parents to approve or reject.`,
     relatedModel: 'ParentChildLink',
     relatedId: link._id,
   });
   return { link, student: student.toJSON() };
 }
 
+export async function respondToParentLink(student, linkId, status) {
+  if (!['APPROVED', 'REJECTED'].includes(status)) throw new AppError('Invalid status', 400);
+  const link = await ParentChildLink.findOne({ _id: linkId, student: student._id });
+  if (!link) throw new AppError('Parent link request not found', 404);
+  if (link.status !== 'PENDING') throw new AppError('This link request has already been answered', 409);
+
+  link.status = status;
+  link.isActive = status === 'APPROVED';
+  link.respondedAt = new Date();
+  if (status === 'APPROVED') link.linkedAt = new Date();
+  await link.save();
+
+  await notifyUser(link.parent, {
+    type: NotificationType.LINK,
+    title: status === 'APPROVED' ? 'Child link approved' : 'Child link rejected',
+    message: status === 'APPROVED'
+      ? `${student.fullName} approved your link request.`
+      : `${student.fullName} rejected your link request.`,
+    relatedModel: 'ParentChildLink',
+    relatedId: link._id,
+  });
+  return link.toJSON();
+}
+
+export async function unlinkParentByStudent(student, linkId) {
+  const link = await ParentChildLink.findOne({ _id: linkId, student: student._id, isActive: true });
+  if (!link) throw new AppError('Link not found', 404);
+  link.isActive = false;
+  link.status = 'REJECTED';
+  link.respondedAt = new Date();
+  await link.save();
+  await notifyUser(link.parent, {
+    type: NotificationType.LINK,
+    title: 'Parent link removed',
+    message: `${student.fullName} removed the link to your account.`,
+    relatedModel: 'ParentChildLink',
+    relatedId: link._id,
+  });
+  return { unlinked: true };
+}
+
 export async function unlinkChild(actor, studentId, parentId = actor._id) {
   const isOwnLink = actor.role === UserRole.PARENT && String(parentId) === String(actor._id);
   if (actor.role !== UserRole.ADMIN && !isOwnLink) throw new AppError('You cannot remove this link', 403);
-  const link = await ParentChildLink.findOne({ parent: parentId, student: studentId, isActive: true });
+  const link = await ParentChildLink.findOne({ parent: parentId, student: studentId, $or: [{ isActive: true }, { status: 'PENDING' }] });
   if (!link) throw new AppError('Link not found', 404);
   link.isActive = false;
+  link.status = 'REJECTED';
+  link.respondedAt = new Date();
   await link.save();
   return { unlinked: true };
 }
 
 export async function listChildren(parent) {
-  const links = await ParentChildLink.find({ parent: parent._id, isActive: true }).populate('student', 'fullName email currentSemester memorizationLevel pointsBalance');
-  return links.map((l) => ({ linkId: l._id, linkedAt: l.linkedAt, student: l.student }));
+  const links = await ParentChildLink.find({ parent: parent._id, $or: [{ isActive: true }, { status: 'PENDING' }] })
+    .populate('student', 'fullName email currentSemester memorizationLevel pointsBalance');
+  return links.map((l) => ({ linkId: l._id, linkedAt: l.linkedAt, status: l.status ?? 'APPROVED', student: l.student }));
 }
 
 export async function listParentsOf(student) {
-  const links = await ParentChildLink.find({ student: student._id, isActive: true }).populate('parent', 'fullName email phone relationType');
-  return links.map((l) => ({ linkId: l._id, linkedAt: l.linkedAt, parent: l.parent }));
+  const links = await ParentChildLink.find({ student: student._id, $or: [{ isActive: true }, { status: 'PENDING' }] })
+    .populate('parent', 'fullName email phone relationType');
+  return links.map((l) => ({ linkId: l._id, linkedAt: l.linkedAt, status: l.status ?? 'APPROVED', parent: l.parent }));
 }

@@ -18,13 +18,14 @@ const courseBody = z.object({
   category: z.enum(COURSE_CATEGORIES).optional(),
   totalCapacity: capacity,
   semester: str(1, 50),
+  branch: objectId.nullable().optional(),
   groups: z.array(groupBody).max(50).optional(),
 });
 
 // FR-10: students/sheikhs see their courses, parents pass ?studentId=, admin sees all
 router.get(
   '/',
-  validate({ query: z.object({ semester: z.string().trim().optional(), category: z.enum(COURSE_CATEGORIES).optional(), isActive: boolish.optional(), search: z.string().trim().max(100).optional(), studentId: objectId.optional(), ...paging }) }),
+  validate({ query: z.object({ semester: z.string().trim().optional(), category: z.enum(COURSE_CATEGORIES).optional(), branch: objectId.optional(), isActive: boolish.optional(), search: z.string().trim().max(100).optional(), studentId: objectId.optional(), ...paging }) }),
   c.list,
 );
 router.post('/', authorize('Admin'), validate({ body: courseBody }), c.create);

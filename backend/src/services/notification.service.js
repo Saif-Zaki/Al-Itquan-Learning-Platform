@@ -51,7 +51,7 @@ export async function listNotifications(userId, query = {}) {
     Notification.countDocuments(filter),
     Notification.unreadCount(userId),
   ]);
-  const safeItems = items.map((item) => item.relatedModel === 'OnlineLecture'
+  const safeItems = items.map((item) => item.relatedModel === 'OnlineLecture' && item.type !== NotificationType.REMINDER
     ? { ...item, message: item.message.replace(/https?:\/\/\S+/gi, 'Open lecture details to join when the link is available.') }
     : item);
   return { ...paginated(safeItems, pg, total), unreadCount: unread };

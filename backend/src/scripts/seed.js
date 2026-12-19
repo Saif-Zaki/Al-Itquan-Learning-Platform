@@ -107,7 +107,7 @@ try {
     hassan: await ensureUser(admin, UserRole.PARENT, { fullName: 'أمينة حسن (Amina Hassan)', email: 'parent.hassan@alitqan.test', relationType: 'MOTHER', phone: '+20 101 444 5566' }),
   };
   for (const [parent, kids] of [[parents.harbi, ['omar', 'aisha']], [parents.hassan, ['yusuf']]]) {
-    for (const key of kids) await step(`link ${key}`, () => runAs(parent, () => auth.linkChildAccount(parent, students[key].email)));
+    for (const key of kids) await step(`link ${key}`, () => runAs(parent, () => auth.linkChildAccount(parent, students[key].email, { autoApprove: true })));
   }
 
   // ---------- courses, groups, assignments, enrollment ----------
@@ -136,7 +136,7 @@ try {
   // ---------- weekly schedules (conflict-free) ----------
   const weekly = [[hifzA, 'SATURDAY', '16:00', '17:00'], [hifzB, 'SUNDAY', '16:00', '17:00'], [tajweedA, 'MONDAY', '16:00', '17:00']];
   for (const [group, dayOfWeek, startTime, endTime] of weekly) {
-    if (!(await Schedule.exists({ classGroup: group._id }))) {
+    if (!(await Schedule.exists({ classGroup: group._id, semester: SEMESTER, dayOfWeek, startTime }))) {
       await step('schedule', () => runAs(admin, () => schedules.createSchedule(admin, { classGroupId: group._id, semester: SEMESTER, dayOfWeek, startTime, endTime })));
     }
   }

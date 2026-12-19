@@ -26,6 +26,7 @@ export const idParam = (name = 'id') => z.object({ [name]: objectId });
 export const roleEnum = z.enum(USER_ROLES);
 export const profileFields = {
   phone: z.string().trim().max(30).optional(),
+  branch: objectId.nullable().optional(),
   dateOfBirth: date.optional(),
   currentSemester: str(1, 50).optional(),
   memorizationLevel: z.enum(MEMORIZATION_LEVELS).optional(),

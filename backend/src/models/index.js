@@ -20,8 +20,10 @@ import Notification from './Notification.js';
 import RevisionRecord from './RevisionRecord.js';
 import AuditLog from './AuditLog.js';
 import PointsTransaction from './PointsTransaction.js';
+import Branch from './Branch.js';
 
 export {
+  Branch,
   User, Admin, Sheikh, Student, Parent,
   Course, ClassGroup, CourseAssignment, Enrollment, ParentChildLink, CourseMaterial,
   Schedule, OnlineLecture, AttendanceRecord, Evaluation, QuranProgress,
@@ -31,7 +33,7 @@ export {
 
 /** Models that own a collection (discriminators Admin/Sheikh/Student/Parent share `users`). */
 export const collectionModels = [
-  User, Course, ClassGroup, CourseAssignment, Enrollment, ParentChildLink, CourseMaterial, Schedule,
+  Branch, User, Course, ClassGroup, CourseAssignment, Enrollment, ParentChildLink, CourseMaterial, Schedule,
   OnlineLecture, AttendanceRecord, Evaluation, QuranProgress, Announcement, Notification,
   RevisionRecord, AuditLog, PointsTransaction,
 ];

@@ -114,11 +114,12 @@ async function upsertAttendance(sheikh, { lecture, group }, { studentId, status,
   if (record) {
     if (record.status === status && (remarks === undefined || remarks === record.remarks)) return record;
     const before = snapshot(record);
-    record.set({ status, remarks, recordedBy: sheikh._id, recordedAt: new Date() });
+    record.set({ status, ...(remarks !== undefined ? { remarks } : {}), recordedBy: sheikh._id, recordedAt: new Date() });
     await record.save();
     await recordAudit({ action: AuditAction.ATTENDANCE_CHANGED, entityType: AuditEntity.AttendanceRecord, entityId: record._id, entityLabel: `${await nameOf(studentId)} - ${lecture.topic}`, before, after: record });
   } else {
     record = await AttendanceRecord.create({ lecture: lecture._id, student: studentId, recordedBy: sheikh._id, status, remarks }); // validates enrollment
+    await recordAudit({ action: AuditAction.ATTENDANCE_RECORDED, entityType: AuditEntity.AttendanceRecord, entityId: record._id, entityLabel: `${await nameOf(studentId)} - ${lecture.topic}`, after: record });
   }
 
   // UC-17: automatic ABSENCE notification to the linked Parents (once per record)
@@ -227,15 +228,29 @@ async function loadEvaluationForEdit(user, evaluationId) {
 export async function updateEvaluation(user, evaluationId, data) {
   const evaluation = await loadEvaluationForEdit(user, evaluationId);
   const before = snapshot(evaluation);
-  evaluation.set(Object.fromEntries(['title', 'evaluationType', 'score', 'maxScore', 'feedback'].filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
+  evaluation.set(Object.fromEntries(['title', 'evaluationType', 'score', 'maxScore', 'feedback', 'evaluationDate'].filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
   await evaluation.save();
 
-  const studentName = await nameOf(evaluation.student);
+  const [studentName, course] = await Promise.all([
+    nameOf(evaluation.student),
+    Course.findById(evaluation.course).select('title').lean(),
+  ]);
   await recordAudit({ action: AuditAction.GRADE_CHANGED, entityType: AuditEntity.Evaluation, entityId: evaluation._id, entityLabel: `${studentName} - evaluation`, before, after: evaluation });
-  if (before.score !== evaluation.score || before.maxScore !== evaluation.maxScore) {
+  const sameValue = (a, b) => (a instanceof Date || b instanceof Date
+    ? new Date(a ?? 0).getTime() === new Date(b ?? 0).getTime()
+    : a === b);
+  const changed = ['title', 'evaluationType', 'score', 'maxScore', 'feedback', 'evaluationDate']
+    .some((field) => !sameValue(before[field], evaluation[field]));
+  if (changed) {
     await notifyParentsOf(
       evaluation.student,
-      { type: NotificationType.EVALUATION, title: 'Evaluation updated', message: `${studentName}'s evaluation was updated to ${evaluation.score}/${evaluation.maxScore}.`, relatedModel: 'Evaluation', relatedId: evaluation._id },
+      {
+        type: NotificationType.EVALUATION,
+        title: 'Evaluation updated',
+        message: `${studentName}'s evaluation${course?.title ? ` in ${course.title}` : ''} was updated to ${evaluation.score}/${evaluation.maxScore}.${evaluation.feedback ? ` Feedback: ${evaluation.feedback}` : ''}`,
+        relatedModel: 'Evaluation',
+        relatedId: evaluation._id,
+      },
       { dedupePrefix: `EVAL:${evaluation._id}:${evaluation.updatedAt.getTime()}` },
     );
   }

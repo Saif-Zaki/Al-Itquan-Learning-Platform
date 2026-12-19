@@ -18,7 +18,7 @@ router.get(
 router.post(
   '/',
   authorize('Sheikh'),
-  validate({ body: z.object({ classGroupId: objectId, topic: str(2, 200), date: isoDay }) }),
+  validate({ body: z.object({ classGroupId: objectId, scheduleId: objectId.optional(), topic: str(2, 200), date: isoDay }) }),
   c.create,
 );
 router.get('/:id', validate({ params: idParam() }), c.get);

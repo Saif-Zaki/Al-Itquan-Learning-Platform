@@ -1,8 +1,9 @@
 import cron from 'node-cron';
 import env from '../config/env.js';
-import { OnlineLecture, Notification } from '../models/index.js';
+import { OnlineLecture, Notification, User } from '../models/index.js';
 import { getGroupMemberIds } from '../services/notification.service.js';
 import { runRevisionMaintenance } from '../services/academic.service.js';
+import { sendMail } from '../services/mail.service.js';
 import { uniqueIds } from '../utils/helpers.js';
 import { formatLocal } from '../utils/time.js';
 import { NotificationType } from '../constants/enums.js';
@@ -34,17 +35,34 @@ export async function runReminderCycle(now = new Date()) {
 
       const minutes = Math.max(1, Math.round((lecture.startsAt.getTime() - now.getTime()) / 60_000));
       const startsLocal = formatLocal(lecture.startsAt, env.schoolTimezone, 'HH:mm');
+      const linkText = lecture.googleMeetLink ? ` Join link: ${lecture.googleMeetLink}` : ' Open lecture details to join when the link is available.';
+      const message = `"${lecture.topic}" starts in about ${minutes} minute(s) at ${startsLocal}.${linkText}`;
       const sent = await Notification.notifyMany(
         recipients,
         {
           type: NotificationType.REMINDER,
           title: 'Lecture starting soon',
-          message: `"${lecture.topic}" starts in about ${minutes} minute(s) at ${startsLocal}. Open lecture details to join when the link is available.`,
+          message,
           relatedModel: 'OnlineLecture',
           relatedId: lecture._id,
         },
         { dedupePrefix: `REMINDER:${lecture._id}:${lecture.startsAt.getTime()}` },
       );
+
+      if ((env.resend.enabled || env.smtp.enabled) && sent.length) {
+        const users = await User.find({ _id: { $in: sent.map((n) => n.recipient) }, isActive: true }).select('email fullName').lean();
+        for (const recipient of users) {
+          try {
+            await sendMail({
+              to: recipient.email,
+              subject: `Reminder: ${lecture.topic} starts soon`,
+              text: `Hello ${recipient.fullName},\n\n${message}\n`,
+            });
+          } catch (mailErr) {
+            console.error(`[timer] reminder email failed for ${recipient._id}:`, mailErr.message);
+          }
+        }
+      }
 
       await OnlineLecture.updateOne({ _id: lecture._id }, { $set: { reminderSentAt: now } });
       stats.lecturesReminded += 1;

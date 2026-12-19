@@ -6,12 +6,12 @@ import { DAYS_OF_WEEK, EnrollmentStatus } from '../constants/enums.js';
 const { Schema } = mongoose;
 
 /**
- * Schedule (FR-12, FR-13). ClassGroup 1 —follows— 1 Schedule, exactly as in the Class Diagram:
- * one weekly slot (dayOfWeek + start/end) per group per semester. Times are "HH:mm" in the school timezone.
+ * Schedule (FR-12, FR-13). A class group may have multiple weekly slots per semester.
+ * Times are "HH:mm" in the school timezone.
  */
 const scheduleSchema = new Schema(
   {
-    classGroup: { type: Schema.Types.ObjectId, ref: 'ClassGroup', required: true, unique: true },
+    classGroup: { type: Schema.Types.ObjectId, ref: 'ClassGroup', required: true },
     semester: { type: String, required: [true, 'Semester is required'], trim: true, maxlength: 50 },
     dayOfWeek: { type: String, enum: DAYS_OF_WEEK, required: true },
     startTime: { type: String, required: true, match: [TIME_RE, 'startTime must be HH:mm (24h)'] },
@@ -21,6 +21,7 @@ const scheduleSchema = new Schema(
   { timestamps: true },
 );
 
+scheduleSchema.index({ classGroup: 1, semester: 1, dayOfWeek: 1, startTime: 1 }, { unique: true });
 scheduleSchema.index({ semester: 1, dayOfWeek: 1, startTime: 1 });
 
 /** Same semester + same weekday + overlapping time window (lexicographic compare is safe for zero-padded HH:mm). */
@@ -41,14 +42,19 @@ scheduleSchema.methods.findConflicts = async function findConflicts() {
   const Enrollment = mongoose.model('Enrollment');
 
   const candidates = await this.constructor
-    .find({ ...overlapFilter(this), _id: { $ne: this._id }, classGroup: { $ne: this.classGroup } })
+    .find({ ...overlapFilter(this), _id: { $ne: this._id } })
     .select('classGroup')
     .lean();
   if (!candidates.length) return [];
 
-  const candidateGroupIds = candidates.map((c) => c.classGroup);
-  const scheduleByGroup = new Map(candidates.map((c) => [String(c.classGroup), c._id]));
-  const conflicts = [];
+  const conflicts = candidates
+    .filter((candidate) => String(candidate.classGroup) === String(this.classGroup))
+    .map((candidate) => ({ type: 'CLASS_GROUP', classGroup: this.classGroup, schedule: candidate._id }));
+  const otherCandidates = candidates.filter((candidate) => String(candidate.classGroup) !== String(this.classGroup));
+  if (!otherCandidates.length) return conflicts;
+
+  const candidateGroupIds = otherCandidates.map((c) => c.classGroup);
+  const scheduleByGroup = new Map(otherCandidates.map((c) => [String(c.classGroup), c._id]));
 
   const group = await Group.findById(this.classGroup).select('sheikh').lean();
   if (group?.sheikh) {
@@ -84,10 +90,16 @@ scheduleSchema.methods.validateConflict = async function validateConflict() {
  * student's existing group schedules? Returns the clashing schedules ([] = no conflict).
  */
 scheduleSchema.statics.findConflictsForStudent = async function findConflictsForStudent(studentId, classGroupId) {
-  const target = await this.findOne({ classGroup: classGroupId }).lean();
-  if (!target) return [];
+  const targets = await this.find({ classGroup: classGroupId }).lean();
+  if (!targets.length) return [];
   const groupIds = await mongoose.model('Enrollment').activeGroupIds(studentId);
-  return this.find({ ...overlapFilter(target), classGroup: { $in: groupIds, $ne: classGroupId } }).lean();
+  const existing = await this.find({ classGroup: { $in: groupIds, $ne: classGroupId } }).lean();
+  return existing.filter((schedule) => targets.some((target) =>
+    target.semester === schedule.semester
+    && target.dayOfWeek === schedule.dayOfWeek
+    && schedule.startTime < target.endTime
+    && schedule.endTime > target.startTime,
+  ));
 };
 
 scheduleSchema.pre('validate', function guardTimes() {

@@ -53,14 +53,27 @@ const google = {
 google.enabled = Boolean(google.clientId && google.clientSecret && google.refreshToken);
 
 const smtp = {
-  host: raw.SMTP_HOST || '',
-  port: Number(raw.SMTP_PORT || 587),
+  host: String(raw.SMTP_HOST ?? '').trim(),
+  port: int('SMTP_PORT', 587, { min: 1, max: 65535 }),
   secure: bool('SMTP_SECURE', false),
-  user: raw.SMTP_USER || '',
-  pass: raw.SMTP_PASS || '',
-  from: raw.SMTP_FROM || 'Quran School <no-reply@quran-school.local>',
+  user: String(raw.SMTP_USER ?? '').trim(),
+  pass: String(raw.SMTP_PASS ?? '').trim(),
+  from: String(raw.SMTP_FROM || raw.SMTP_USER || 'Quran School <no-reply@quran-school.local>').trim(),
 };
-smtp.enabled = Boolean(smtp.host && smtp.user && smtp.pass);
+const smtpCredentials = [smtp.host, smtp.user, smtp.pass];
+if (smtpCredentials.some(Boolean) && !smtpCredentials.every(Boolean)) {
+  throw new Error('[env] SMTP_HOST, SMTP_USER, and SMTP_PASS must all be configured to enable SMTP');
+}
+smtp.enabled = smtpCredentials.every(Boolean);
+
+const resend = {
+  apiKey: String(raw.RESEND_API_KEY ?? '').trim(),
+  from: String(raw.RESEND_FROM ?? '').trim(),
+};
+if (Boolean(resend.apiKey) !== Boolean(resend.from)) {
+  throw new Error('[env] RESEND_API_KEY and RESEND_FROM must both be configured to enable Resend');
+}
+resend.enabled = Boolean(resend.apiKey && resend.from);
 
 const env = Object.freeze({
   nodeEnv,
@@ -74,7 +87,7 @@ const env = Object.freeze({
   jwtSecret,
   jwtExpiresIn: raw.JWT_EXPIRES_IN || '1d',
   bcryptSaltRounds: int('BCRYPT_SALT_ROUNDS', 12, { min: 10, max: 15 }),
-  passwordResetExpiresMinutes: int('PASSWORD_RESET_EXPIRES_MINUTES', 30, { min: 5, max: 1440 }),
+  passwordResetExpiresMinutes: int('PASSWORD_RESET_EXPIRES_MINUTES', 10, { min: 5, max: 1440 }),
 
   schoolTimezone: raw.SCHOOL_TIMEZONE || 'Africa/Cairo',
   lectureJoinWindowMinutes: int('LECTURE_JOIN_WINDOW_MINUTES', 15, { min: 0, max: 120 }),
@@ -83,6 +96,7 @@ const env = Object.freeze({
 
   google: Object.freeze(google),
   smtp: Object.freeze(smtp),
+  resend: Object.freeze(resend),
 
   uploadDir: raw.UPLOAD_DIR || 'uploads',
   maxUploadMb: int('MAX_UPLOAD_MB', 25, { min: 1, max: 200 }),

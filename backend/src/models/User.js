@@ -19,7 +19,7 @@ const PASSWORD_RE = /^(?=.*[A-Za-z])(?=.*\d).{8,72}$/;
  *
  * Diagram operations map to the service layer (Phase 2):
  *   register() -> AuthService.register, login() -> AuthService.login (uses verifyPassword),
- *   resetPassword() -> AuthService.resetPassword (uses createPasswordResetToken / setPassword),
+ *   resetPassword() -> AuthService.resetPassword (uses reset tokens or email OTPs / setPassword),
  *   viewDashboard() -> role-based dashboard endpoints.
  */
 const userSchema = new Schema(
@@ -42,6 +42,7 @@ const userSchema = new Schema(
     },
     passwordHash: { type: String, required: true, select: false }, // NFR-03: salted hash only
     phone: { type: String, trim: true, match: [PHONE_RE, 'Please provide a valid phone number'] },
+    branch: { type: Schema.Types.ObjectId, ref: 'Branch', index: true }, // optional multi-branch link (NFR-09)
     isActive: { type: Boolean, default: true },
     deactivatedAt: { type: Date },
     lastLoginAt: { type: Date },
@@ -100,7 +101,7 @@ userSchema.statics.findByEmailWithPassword = function findByEmailWithPassword(em
   return this.findOne({ email: String(email ?? '').toLowerCase().trim() }).select('+passwordHash');
 };
 
-/** SD-03: returns the raw token (to e-mail to the user); only its SHA-256 is stored. Caller must save(). */
+/** SD-03: returns a high-entropy reset token for legacy links; only its SHA-256 is stored. Caller must save(). */
 userSchema.methods.createPasswordResetToken = function createPasswordResetToken() {
   const rawToken = crypto.randomBytes(32).toString('hex');
   this.passwordResetTokenHash = crypto.createHash('sha256').update(rawToken).digest('hex');
@@ -108,11 +109,28 @@ userSchema.methods.createPasswordResetToken = function createPasswordResetToken(
   return rawToken;
 };
 
+userSchema.methods.createPasswordResetOtp = function createPasswordResetOtp() {
+  const otp = String(crypto.randomInt(0, 1_000_000)).padStart(6, '0');
+  this.passwordResetTokenHash = crypto.createHmac('sha256', env.jwtSecret).update(otp).digest('hex');
+  this.passwordResetExpires = new Date(Date.now() + env.passwordResetExpiresMinutes * 60_000);
+  return otp;
+};
+
 userSchema.statics.findByResetToken = function findByResetToken(rawToken) {
   const hash = crypto.createHash('sha256').update(String(rawToken ?? '')).digest('hex');
-  return this.findOne({ passwordResetTokenHash: hash, passwordResetExpires: { $gt: new Date() } }).select(
+  return this.findOne({ isActive: true, passwordResetTokenHash: hash, passwordResetExpires: { $gt: new Date() } }).select(
     '+passwordResetTokenHash +passwordResetExpires',
   );
+};
+
+userSchema.statics.findByPasswordResetOtp = function findByPasswordResetOtp(email, otp) {
+  const hash = crypto.createHmac('sha256', env.jwtSecret).update(String(otp ?? '')).digest('hex');
+  return this.findOne({
+    email: String(email ?? '').toLowerCase().trim(),
+    isActive: true,
+    passwordResetTokenHash: hash,
+    passwordResetExpires: { $gt: new Date() },
+  }).select('+passwordResetTokenHash +passwordResetExpires');
 };
 
 // ---- Account state (SD-04: deactivateUser -> setActive(false)) -------------------------------

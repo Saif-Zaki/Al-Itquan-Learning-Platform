@@ -58,6 +58,7 @@ const WARNING_ACTIONS = new Set([
   AuditAction.ATTENDANCE_CHANGED,
   AuditAction.QURAN_PROGRESS_CHANGED,
   AuditAction.REVISION_CHANGED,
+  AuditAction.STUDENT_MOVED,
   AuditAction.STUDENT_UNENROLLED,
   AuditAction.SHEIKH_UNASSIGNED,
 ]);

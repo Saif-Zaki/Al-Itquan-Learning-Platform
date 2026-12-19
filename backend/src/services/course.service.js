@@ -31,6 +31,7 @@ export async function createCourse(admin, data) {
     category: data.category ?? CourseCategory.QURAN_MEMORIZATION,
     totalCapacity: data.totalCapacity,
     semester: data.semester,
+    ...(data.branch ? { branch: data.branch } : {}),
     createdBy: admin._id,
   });
 
@@ -49,7 +50,9 @@ export async function updateCourse(admin, courseId, data) {
   const course = await Course.findById(courseId);
   if (!course) throw new AppError('Course not found', 404);
   const before = snapshot(course);
-  course.set(Object.fromEntries(['title', 'description', 'category', 'semester', 'totalCapacity', 'isActive'].filter((k) => data[k] !== undefined).map((k) => [k, data[k]])));
+  const updates = Object.fromEntries(['title', 'description', 'category', 'semester', 'totalCapacity', 'isActive', 'branch'].filter((k) => data[k] !== undefined).map((k) => [k, data[k]]));
+  if (updates.branch === null) { course.branch = undefined; delete updates.branch; }
+  course.set(updates);
   await course.save(); // Course.pre('validate') rejects a capacity below the seats already allocated
 
   await recordAudit({ action: AuditAction.COURSE_UPDATED, entityType: AuditEntity.Course, entityId: course._id, entityLabel: course.title, before, after: course });
@@ -104,6 +107,7 @@ export async function listCourses(user, query = {}) {
   const filter = {};
   if (query.semester) filter.semester = query.semester;
   if (query.category) filter.category = query.category;
+  if (query.branch) filter.branch = query.branch;
   const active = toBool(query.isActive);
   if (active !== undefined) filter.isActive = active;
   if (query.search) filter.title = { $regex: escapeRegex(query.search), $options: 'i' };
@@ -267,7 +271,7 @@ export async function assignSheikh(admin, { sheikhId, courseId, groupIds }) {
     assignment = await CourseAssignment.create({ course: course._id, sheikh: sheikh._id, assignedBy: admin._id });
   }
 
-  const groupFilter = groupIds?.length ? { course: course._id, _id: { $in: groupIds } } : { course: course._id, sheikh: { $exists: false } };
+  const groupFilter = groupIds?.length ? { course: course._id, _id: { $in: groupIds } } : { course: course._id, $or: [{ sheikh: { $exists: false } }, { sheikh: null }] };
   await ClassGroup.updateMany(groupFilter, { $set: { sheikh: sheikh._id } });
 
   await notifyUser(sheikh._id, {
@@ -355,7 +359,7 @@ export async function moveStudent(admin, enrollmentId, classGroupId) {
   });
 
   await recordAudit({
-    action: AuditAction.STUDENT_UNENROLLED,
+    action: AuditAction.STUDENT_MOVED,
     entityType: AuditEntity.Enrollment,
     entityId: moved._id,
     entityLabel: `${enrollment.student.fullName}: moved to ${sourceCourse?.title ?? 'course'} / ${target.groupName}`,
