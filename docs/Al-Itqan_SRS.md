@@ -222,42 +222,9 @@ Al-Itqan uses a **layered client–server web architecture** split into two inde
 
 ---
 
-## 8. Interface Requirements
+## 8. Non-Functional Requirements
 
-### 8.1 User Interfaces
-
-- **Landing & Public Routes:** `HomePage.tsx` (marketing overview, feature preview, mini dashboard showcase, FAQ, CTA), `AuthPage.tsx` (`#login`, `#register`, `#forgot`, `#reset` with password strength meter and public branch selector), and `QuranPage.tsx` (interactive 114-Surah & 30-Juz reader with reciter/translation/tafsir selectors, audio playback, search, reading/study toggle, and `localStorage` bookmarks).
-- **Authenticated Role Workspaces (`Dashboard.tsx`):** Persistent collapsible sidebar navigation, top header bar with breadcrumb, language toggle (`EN` / `العربية`), unread notification bell badge, avatar initials, toast feedback banner, and child-switcher dropdown (for `PARENT`). Standard controls include paginated lists (`AdminPager`), confirmation dialogs for destructive actions, and modal overlays (`AttendanceModal`, `LectureDetailsModal`, `SheikhCreateEvaluationModal`, `SheikhEvaluationModal`).
-- **Layout & Accessibility Standards:** Responsive desktop/mobile viewports; form error/status banners declare `role="alert"` and `role="status"`; Arabic mode switches root `dir="rtl"` and `lang="ar"`. *Known Limitation:* While public pages, `QuranPage`, `Dashboard` shell, `AdminBranchesPanel`, `MaterialsManagementPanel`, and `StudentRecordsPanel` consume `useI18n()`, most authenticated subpanels (`StudentPanels.tsx`, `SheikhLecturesPanel.tsx`, `DashboardModals.tsx`, and most of `AdminPanels.tsx`) still render hardcoded English strings.
-- **No Sample Screenshots:** No UI screenshots were supplied in the workspace repository; layouts are specified directly from React component source files.
-
-### 8.2 Hardware Interfaces
-
-Not applicable beyond standard client and server computing hardware. The web application requires no specialized sensors, biometric readers, or custom peripherals; end users interact through standard desktop, laptop, tablet, or smartphone browsers equipped with keyboard/touch input and optional audio/microphone/camera hardware when launching external Google Meet or Jitsi Meet sessions.
-
-### 8.3 Software Interfaces
-
-| External / Software Component | Direction & Protocol | Data Exchanged & Purpose | Fallback / Error Handling |
-| --- | --- | --- | --- |
-| **MongoDB Atlas (`quran_school`)** | Bidirectional (MongoDB Wire Protocol over TLS via Mongoose 8.9) | All 22 domain collections, compound/unique indexes, and replica-set transactions (`maxPoolSize: 20`). | `/api/health` returns `503 degraded` when `readyState !== 1`. |
-| **Google Calendar API v3 (`googleapis`)** | Outbound HTTPS REST (OAuth2 refresh token) | Creates, patches, and deletes calendar events carrying Hangouts Meet URLs (`conferenceDataVersion: 1`). | Automatically falls back to deterministic Jitsi Meet URL (`https://meet.jit.si/QuranSchool-<sha256-20>`). |
-| **Resend REST API** | Outbound HTTPS POST (`api.resend.com/emails`) | Transactional 6-digit OTP password reset codes and lecture reminder emails. | Falls back to SMTP if Resend is unset; throws `503` in prod if neither is configured. |
-| **SMTP Server (`nodemailer`)** | Outbound SMTP/SMTPS (ports 587/465) | Fallback email transport for OTP codes and lecture reminders. | Development mode uses in-app `devResetCode` when no email provider is configured. |
-| **AlQuran Cloud API (`api.alquran.cloud/v1`)** | Outbound HTTPS GET (15s timeout) | Uthmani Arabic script, English/translations, Tafsir, reciter audio URLs, and full-text search. | Cached 6h (max 160 entries) in backend memory; `QuranPage.tsx` falls back to direct browser fetch if backend proxy fails. |
-| **Local Host Filesystem** | Bidirectional (`fs` / `multer`) | Non-public course materials saved under `backend/uploads/materials/` with UUID names (max 25 MB). | Path traversal blocked by `resolveStoredPath()`; orphaned uploads cleaned up on validation error. |
-
-### 8.4 Communication Interfaces
-
-- **REST HTTP/HTTPS API:** Mounted at `/api/v1` (health check at `GET /api/health`). JSON payloads capped at `1 MB`; multipart file uploads capped at `MAX_UPLOAD_MB` (default `25 MB`). Production forces HTTP → HTTPS `308` redirection behind a TLS-terminating proxy (`trust proxy: 1`).
-- **Response Envelope & Security Headers:** Standardized JSON envelope (`{ success, message, data, errors? }`). `helmet` sets security headers; `cors` restricts browser origins to `CLIENT_URL` allowlist (`credentials: true`); `compression` gzips responses.
-- **Authentication & Rate Limiting:** Clients pass `Authorization: Bearer <JWT>` (HS256; backend also reads `req.cookies.token` as an alternate extraction path, though the SPA never sets cookies). Global API rate limits: `600 req / 15 min` in prod (`5000` in dev); auth login/register: `20 failed req / 15 min` in prod (`300` in dev); forgot/reset password: `5 req / 15 min`.
-- **Synchronization Mechanism:** No WebSocket or Socket.IO channel is implemented in this repository. All notifications, lecture updates, and dashboard metrics synchronize via stateless HTTP polling/refetch triggered by user navigation, reload callbacks, and React `tick` state increments.
-
----
-
-## 9. Non-Functional Requirements
-
-### 9.1 Quality Attributes and System Constraints
+### 8.1 Quality Attributes and System Constraints
 
 Four quality attributes most critical to the Al-Itqan platform were selected based on verified code characteristics and operational risks:
 
@@ -266,7 +233,7 @@ Four quality attributes most critical to the Al-Itqan platform were selected bas
 - **NFR-03 — Usability & Accessibility (Implementation Level: `Medium`):** The system shall provide responsive desktop and mobile layouts with clear role-specific navigation, ARIA live-region feedback (`role="alert"`, `role="status"`), keyboard-accessible forms, canonical Uthmani Arabic Quran typography, and consistent bilingual English (`ltr`) and Arabic (`rtl`) localization across public and authenticated views. *(Rated **Medium**: public pages, `QuranPage`, `Dashboard` shell, `AdminBranchesPanel`, `MaterialsManagementPanel`, and `StudentRecordsPanel` are cleanly bilingual and responsive; however, `StudentPanels.tsx`, `SheikhLecturesPanel.tsx`, `DashboardModals.tsx`, and most of `AdminPanels.tsx` hardcode English strings without `useI18n()`.)*
 - **NFR-04 — Reliability, Maintainability & Testability (Implementation Level: `Medium`):** The system shall enforce strict layered separation (`routes` → `middleware` → `controllers` → `services` → `models`), validate all required and optional environment variables at startup (`env.js`), execute graceful `SIGINT`/`SIGTERM` shutdown (stopping cron jobs, closing HTTP server, disconnecting MongoDB), degrade gracefully when optional external providers (Google Calendar, Resend/SMTP, AlQuran Cloud) are unavailable or misconfigured, and maintain automated unit and integration tests covering critical workflows. *(Rated **Medium**: modular architecture, startup validation, graceful shutdown, and external fallbacks are thoroughly implemented; however, zero automated unit or integration tests exist in `backend/` or `frontend/` — only `loadTest.js`.)*
 
-### 9.2 Unified Requirements Table
+### 8.2 Unified Requirements Table
 
 > **Implementation Level Legend:** Measures *implementation completeness* in the current repository (`3f4ee3a`), **not** priority: **High** = fully implemented and working as expected; **Medium** = partially implemented or implemented with verified limitations; **Low** = not implemented or minimally supported.
 
@@ -280,6 +247,79 @@ Four quality attributes most critical to the Al-Itqan platform were selected bas
 | NFR-02 | Non-Functional | Performance & Scalability | Target 500 concurrent users with `p95 < 3000 ms` (`loadTest.js`); enforce compound/unique indexes, pagination (max 100), gzip compression, connection pooling (`maxPoolSize: 20`), 6h/160-entry Quran cache, multi-branch partitioning, and stateless horizontal scalability without N+1 bottlenecks. | **Inspection & Benchmark:** Inspect Mongoose indexes, `db.js`, `quran.service.js`, and `helpers.ts`; execute `npm run test:load` against `/api/health` and authenticated endpoints. *Gaps:* No recorded authenticated load test results, local disk uploads and process-local `Map` cache limit horizontal scaling, and `helpers.ts` L225 performs sequential N+1 fetches. | Medium |
 | NFR-03 | Non-Functional | Usability & Accessibility | Deliver responsive desktop/mobile UI with role-dedicated workspaces, ARIA alert/status announcements, Uthmani Arabic Quranic script rendering, and complete bilingual English (`ltr`) and Arabic (`rtl`) localization across all public and authenticated screens. | **Inspection & UI Walkthrough:** Toggle `EN`/`العربية` across Home, Auth, Quran, and all 4 role dashboards; inspect `dir="rtl"`, `lang="ar"`, mobile viewport reflow, and `useI18n()` adoption. *Gap:* `StudentPanels.tsx`, `SheikhLecturesPanel.tsx`, `DashboardModals.tsx`, and most of `AdminPanels.tsx` hardcode English strings. | Medium |
 | NFR-04 | Non-Functional | Reliability, Maintainability & Testability | Maintain layered backend separation, strict `env.js` startup validation, graceful `SIGINT`/`SIGTERM` shutdown, resilient fallbacks for Google Calendar, Resend/SMTP, and AlQuran Cloud, and automated unit/integration test coverage for core requirements. | **Inspection & Fault Simulation:** Start backend with missing `JWT_SECRET` (expect fast fail); omit Google/SMTP creds in dev and verify graceful fallbacks; inspect repository for test runner/suites. *Gap:* Zero automated unit or integration tests exist in `backend/` or `frontend/` (only `loadTest.js`). | Medium |
+
+---
+
+
+## 9. Interface Requirements
+
+### 9.1 User Interfaces
+
+- **Public & Authentication Screens:** `HomePage.tsx` provides a top navigation bar (`Home`, `Programs`, `How it works`, `Quran`, `About`, `EN`/`العربية` toggle, `Log in`, `Get started`), hero CTAs, programs overview, and FAQ. `QuranPage.tsx` offers a 114-Surah and 30-Juz reader with `Surahs` / `Juz (30)` / `Bookmarks` tabs, Meccan/Medinan filtering, `Study view` / `Mushaf view` toggle, reciter/translation/tafsir selectors, `A-`/`A+` font-size slider, verse audio controls, search, and `localStorage` bookmarks. `AuthPage.tsx` renders split-pane screens (`#login`, `#register`, `#forgot`, `#reset`) with a password visibility toggle, strength meter, and public branch selector.
+- **Role-Based Workspaces (`Dashboard.tsx`):** Authenticated views share a collapsible sidebar (`Quran` and `Sign out` pinned at the bottom), a top header bar (section breadcrumb, `EN`/`العربية` toggle, unread notification bell badge, initials avatar, and Parent `Selected child` switcher), KPI metric cards, paginated lists (`Previous`/`Next`), inline forms, confirmation dialogs, and modal overlays (`AttendanceModal`, `LectureDetailsModal`, `SheikhCreateEvaluationModal`, `SheikhEvaluationModal`).
+- **Layout, Controls & Feedback Standards:** Layouts adapt across desktop and mobile viewports and toggle document root `dir="ltr"`/`dir="rtl"` and `lang="en"`/`lang="ar"`. Forms rely on standard browser keyboard navigation (no custom global shortcuts). Validation/error banners use `role="alert"` (`form-error`), while status/toast messages use `role="status"` (`form-ok`). *Known Limitation:* Public views, `QuranPage`, `Dashboard` shell, `AdminBranchesPanel`, `MaterialsManagementPanel`, and `StudentRecordsPanel` use `useI18n()`, whereas most other authenticated subpanels still render hardcoded English strings.
+
+#### Sample Application Screens
+
+Representative desktop captures (`1440×900`) from the running application are grouped below; the full 32-screen archive resides in `screenshots/`.
+
+**Public & Authentication Screens**
+
+![Public Landing Page (English LTR)](../screenshots/01-public-home-en.png)
+
+*Figure 8.1 — Public landing page (English LTR) showing top navigation, language toggle, and primary entry actions.*
+
+![Public Landing Page (Arabic RTL)](../screenshots/02-public-home-ar.png)
+
+*Figure 8.2 — Public landing page switched to Arabic RTL (`dir="rtl"`), mirroring navigation and hero layout.*
+
+![Interactive Quran Reader](../screenshots/03-public-quran-reader.png)
+
+*Figure 8.3 — Interactive 114-Surah Quran Reader (`#quran`) with Surah/Juz/Bookmark navigation, study/Mushaf toggle, reciter/translation/tafsir selectors, font slider, and audio controls.*
+
+![Authentication Sign In Screen](../screenshots/04-public-login.png)
+
+*Figure 8.4 — Split-pane Sign In interface (`#login`) with email/password inputs, visibility toggle, and password recovery link.*
+
+**Authenticated Role Workspaces**
+
+![Admin Workspace — Courses & Groups](../screenshots/09-admin-courses-groups.png)
+
+*Figure 8.5 — Admin workspace (`Courses & groups`) showing role navigation sidebar, branch filter, paginated course/group rows, and management actions.*
+
+![Sheikh Workspace — Online Lectures](../screenshots/19-sheikh-lectures.png)
+
+*Figure 8.6 — Sheikh workspace (`Lectures`) showing the online lecture creation form and scheduled lecture actions (`Details`, `Reschedule`, `Cancel`).*
+
+![Student Workspace — Overview](../screenshots/21-student-overview.png)
+
+*Figure 8.7 — Student workspace (`Overview`) displaying progress KPI cards, upcoming lectures, and circular Quran memorization gauge.*
+
+![Parent Workspace — Overview](../screenshots/28-parent-overview.png)
+
+*Figure 8.8 — Parent workspace (`Overview`) featuring the `Selected child` switcher, read-only upcoming lectures, Quran progress, and recitation evaluations.*
+
+### 9.2 Hardware Interfaces
+
+No specialized sensors, biometric readers, or custom peripherals are required. End users interact via standard desktop, laptop, tablet, or smartphone browsers with keyboard/touch input and optional audio, microphone, and camera hardware for external Google Meet or Jitsi Meet sessions.
+
+### 9.3 Software Interfaces
+
+| External / Software Component | Direction & Protocol | Data Exchanged & Purpose | Fallback / Error Handling |
+| --- | --- | --- | --- |
+| **MongoDB Atlas (`quran_school`)** | Bidirectional (MongoDB Wire Protocol over TLS via Mongoose 8.9) | All 22 domain collections, compound/unique indexes, and replica-set transactions (`maxPoolSize: 20`). | `/api/health` returns `503 degraded` when `readyState !== 1`. |
+| **Google Calendar API v3 (`googleapis`)** | Outbound HTTPS REST (OAuth2 refresh token) | Creates, patches, and deletes calendar events carrying Hangouts Meet URLs (`conferenceDataVersion: 1`). | Automatically falls back to deterministic Jitsi Meet URL (`https://meet.jit.si/QuranSchool-<sha256-20>`). |
+| **Resend REST API** | Outbound HTTPS POST (`api.resend.com/emails`) | Transactional 6-digit OTP password reset codes and lecture reminder emails. | Falls back to SMTP if Resend is unset; throws `503` in prod if neither is configured. |
+| **SMTP Server (`nodemailer`)** | Outbound SMTP/SMTPS (ports 587/465) | Fallback email transport for OTP codes and lecture reminders. | Development mode uses in-app `devResetCode` when no email provider is configured. |
+| **AlQuran Cloud API (`api.alquran.cloud/v1`)** | Outbound HTTPS GET (15s timeout) | Uthmani Arabic script, English/translations, Tafsir, reciter audio URLs, and full-text search. | Cached 6h (max 160 entries) in backend memory; `QuranPage.tsx` falls back to direct browser fetch if backend proxy fails. |
+| **Local Host Filesystem** | Bidirectional (`fs` / `multer`) | Non-public course materials saved under `backend/uploads/materials/` with UUID names (max 25 MB). | Path traversal blocked by `resolveStoredPath()`; orphaned uploads cleaned up on validation error. |
+
+### 9.4 Communication Interfaces
+
+- **REST HTTP/HTTPS API:** Mounted at `/api/v1` (health check at `GET /api/health`). JSON payloads capped at `1 MB`; multipart file uploads capped at `MAX_UPLOAD_MB` (default `25 MB`). Production forces HTTP → HTTPS `308` redirection behind a TLS-terminating proxy (`trust proxy: 1`).
+- **Response Envelope & Security Headers:** Standardized JSON envelope (`{ success, message, data, errors? }`). `helmet` sets security headers; `cors` restricts browser origins to `CLIENT_URL` allowlist (`credentials: true`); `compression` gzips responses.
+- **Authentication & Rate Limiting:** Clients pass `Authorization: Bearer <JWT>` (HS256; backend also reads `req.cookies.token` as an alternate extraction path, though the SPA never sets cookies). Global API rate limits: `600 req / 15 min` in prod (`5000` in dev); auth login/register: `20 failed req / 15 min` in prod (`300` in dev); forgot/reset password: `5 req / 15 min`.
+- **Synchronization Mechanism:** No WebSocket or Socket.IO channel is implemented in this repository. All notifications, lecture updates, and dashboard metrics synchronize via stateless HTTP polling/refetch triggered by user navigation, reload callbacks, and React `tick` state increments.
 
 ---
 
