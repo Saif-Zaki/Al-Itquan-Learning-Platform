@@ -24,6 +24,7 @@ This specification is written for four primary audiences:
 | **Version 0.3** | October 21, 2026   | Zyad Mostafa    | Added comprehensive use case diagrams and detailed use case descriptions covering primary actor interactions and core workflows.                                                                                                                            |
 | **Version 0.4** | November 25, 2026  | Mohamed Abobakr | Incorporated system architecture models, including UML class diagrams and sequence diagrams illustrating object relationships and key runtime interactions.                                                                                                 |
 | **Version 1.0** | December 20, 2026  | Yehia Abdallah  | Initial complete specification derived directly from inspection of the Al-Itqan backend and frontend source code repository (commit `3f4ee3a`, dated December 19, 2026) and aligned with the fourteen-section Software Requirements Specification template. |
+| **Version 1.1** | December 21, 2026  | Muhamed Abobakr | Added Section 16 documenting independent backend and frontend white-box automated testing (Statement Coverage and Branch Coverage), test structure, and verified coverage results.                                                                           |
 
 ---
 
@@ -58,6 +59,7 @@ The remainder of this specification follows a standard template that begins by d
 | **CORS**         | Cross-Origin Resource Sharing                  | Express middleware restricting browser origins to `CLIENT_URL`.                                           |
 | **CRUD**         | Create, Read, Update, Delete                   | Standard resource lifecycle operations across management endpoints.                                       |
 | **CSS**          | Cascading Style Sheets                         | Styling layer powered by Tailwind CSS v4 and custom rules in `frontend/src/index.css`.                    |
+| **DOM**          | Document Object Model                          | Simulated browser environment (`jsdom`) used when testing React components in Jest.                       |
 | **ESM**          | ECMAScript Modules                             | Native `"type": "module"` JavaScript syntax used in both backend and frontend packages.                   |
 | **FR**           | Functional Requirement                         | Identified as `FR-01` through `FR-04`.                                                                    |
 | **HMAC**         | Hash-based Message Authentication Code         | `HMAC-SHA256` keyed with `JWT_SECRET` used to hash 6-digit password-reset OTPs in `User.js`.              |
@@ -475,3 +477,103 @@ The timeline below combines the **Al-Itqan** specification milestones with the a
    - **Frontend Development:** Established the overall frontend architecture and project structure and implemented meeting functionality,  database schema.
    - **System Modeling & Documentation:** Created Use Case, Class, and Sequence diagrams.
    - **Quality Assurance:** Conducted end-to-end testing of database and meeting features.
+
+---
+
+## 16. Software Testing
+
+### 16.1 Testing Approach and Tools
+
+Automated testing was added independently for the Backend (`backend/`) and Frontend (`frontend/`) packages using **white-box testing** focused strictly on two coverage criteria:
+
+- **Statement Coverage:** Verifies that executable statements in each targeted module are executed at least once.
+- **Branch Coverage:** Verifies that conditional paths (`if`/`else`, ternary expressions, logical fallbacks, and error handlers) are exercised across true and false outcomes.
+
+| Layer | Test Runner & Libraries | Module & Environment Setup | Execution Scripts |
+| --- | --- | --- | --- |
+| **Backend** | Jest `29.7`, Supertest `7.0`, `cross-env` | Native ESM (`NODE_OPTIONS=--experimental-vm-modules`), `testEnvironment: 'node'`, `coverageProvider: 'v8'`, `backend/jest.config.js` | `npm test` / `npm run test:coverage` |
+| **Frontend** | Jest `29.7`, `jest-environment-jsdom`, React Testing Library `16.3`, `@testing-library/jest-dom`, Babel (`@babel/preset-env`, `@babel/preset-react`, `@babel/preset-typescript`), `cross-env` | ESM + TypeScript/JSX transform with custom `importMetaPlugin.cjs` for `import.meta.env`, `frontend/jest.config.js` | `npm test` / `npm run test:coverage` |
+
+Both suites remain fully independent: Backend tests mock database models and outbound `fetch` calls without requiring a live MongoDB instance or external network, while Frontend tests run in a simulated `DOM` (`jsdom`) environment with mocked `fetch`, asset stubs, and lightweight route stubs.
+
+### 16.2 Test Structure and Covered Functionalities
+
+#### Backend (`backend/__test__/`)
+
+| Subfolder | Test Files | Covered Functionalities |
+| --- | --- | --- |
+| `constants/` | `quran.test.js` | Canonical 114-Surah / 6,236-Ayah / 30-Juz catalog, `getSurah`, `validateAyahRange` boundary checks, streak milestones, target points, and revision intervals. |
+| `utils/` | `appError.test.js`, `helpers.test.js`, `response.test.js`, `time.test.js` | `AppError`, `asyncHandler`, `escapeRegex`, `uniqueIds`, `assertObjectId`, `toBool`, `snapshot`, JSON response envelopes, pagination clamping, `TIME_RE`, `toMinutes`, UTC-day normalization, DST-safe zoned timestamps, and formatting. |
+| `middleware/` | `validate.test.js`, `errorHandler.test.js`, `auth.test.js`, `auditLogger.test.js` | Zod request validation and `schemas.js` (`requireSheikhFields`, `atLeastOne`), `notFound` and `errorHandler` branches (AppError, Mongoose, duplicate key `11000`, JWT, Multer, body parser, generic 500), HS256 JWT authentication, RBAC `authorize`, student-data isolation (`canAccessStudent`, `assertStudentAccess`, `authorizeStudentAccess`), and `AsyncLocalStorage` audit context/logging. |
+| `services/` | `quran.service.test.js`, `branch.service.test.js` | Quran catalog/editions, caching, inflight deduplication, TTL expiry, provider error mapping (`502`/`503`), Juz translation fallback, English/Arabic search, and Branch CRUD with filtering, uniqueness checks, and active-reference delete guards. |
+| `routes/` | `health.routes.test.js`, `quran.routes.test.js`, `branches.routes.test.js`, `auth.routes.test.js` | Supertest HTTP integration checks for `/api/health` (`200`/`503`), CORS allowlist, `404` unknown route, `/api/v1/quran/*`, `/api/v1/branches/*` (public, authenticated, admin RBAC, validation), and `/api/v1/auth/*` (`ADMIN` registration block, Sheikh required fields, login validation, `/me` JWT protection). |
+
+#### Frontend (`frontend/__test__/`)
+
+| Subfolder | Test Files | Covered Functionalities |
+| --- | --- | --- |
+| `api/` | `api.test.ts` | `ApiError`, `tokenStore`, `roleLabel`, `shortName`, JSON and `FormData` requests, query parameter filtering, network error handling (`status: 0`), `401` logout event dispatch, and `auth` / `branchesApi` / `quranApi` wrappers. |
+| `i18n/` | `i18n.test.ts` | Bilingual English/Arabic translator (`createTranslator`), fallback/missing key resolution, and `useI18n()` default context. |
+| `data/` | `surahs.test.ts` | Offline 114-Surah / 6,236-Ayah dataset, 30 Juz labels, default editions, `BISMILLAH`, and `toArabicDigits`. |
+| `components/` | `ui.test.tsx`, `Navbar.test.tsx`, `Footer.test.tsx` | Shared UI helpers (`list`, `fmtDate`, `hhmm`, `nm`, `idOf`, `fmtFileSize`, `lectureDetails`, `joinWindowMessage`), `joinLecture`, `openMaterial` (JSON link, blob download, errors), `Icon`, `Logo`, `Button`, `Panel`, `RowList`, `AdminPager`, `useLoad`, navigation/language/mobile-menu controls, and footer routing. |
+| `components/dashboard/` | `helpers.test.ts` | `sid`, `lectureRows`, `scheduleRows`, `courseRows`, `notifRows` (deep-link and mark-read actions), `annRows`, and Student/Parent/Sheikh section loaders and confirmation flows. |
+| `app/` | `App.test.tsx` | Hash routing, `#dashboard` auth guard, login/logout lifecycle, token boot restoration/clearing, `/reset-password?token=...` parsing, `alitqan:logout` event, and LTR/RTL + `lang` attribute toggling. |
+
+### 16.3 Verified Coverage Results
+
+Coverage percentages below were measured directly by executing `npm run test:coverage` in `backend/` and `frontend/` separately.
+
+#### Backend Coverage Summary (`15/15` suites passed, `77/77` tests passed)
+
+| File / Scope | Statement Coverage | Branch Coverage | Uncovered Lines |
+| --- | --- | --- | --- |
+| **All scoped backend files** | **99.48%** | **94.75%** | — |
+| `src/app.js` | 96.72% | 68.75% | 23–24 |
+| `src/constants/quran.js` | 100% | 100% | — |
+| `src/constants/rules.js` | 100% | 100% | — |
+| `src/controllers/branches.controller.js` | 100% | 100% | — |
+| `src/controllers/quran.controller.js` | 100% | 100% | — |
+| `src/middleware/auditLogger.js` | 100% | 100% | — |
+| `src/middleware/auth.js` | 100% | 97.91% | 89 |
+| `src/middleware/errorHandler.js` | 100% | 95.00% | 15, 39 |
+| `src/middleware/validate.js` | 100% | 100% | — |
+| `src/routes/branches.routes.js` | 100% | 100% | — |
+| `src/routes/quran.routes.js` | 100% | 100% | — |
+| `src/routes/schemas.js` | 100% | 100% | — |
+| `src/services/branch.service.js` | 100% | 96.29% | 38 |
+| `src/services/quran.service.js` | 98.28% | 89.55% | 38–40 |
+| `src/utils/AppError.js` | 100% | 100% | — |
+| `src/utils/asyncHandler.js` | 100% | 100% | — |
+| `src/utils/helpers.js` | 100% | 100% | — |
+| `src/utils/response.js` | 100% | 100% | — |
+| `src/utils/time.js` | 100% | 100% | — |
+
+#### Frontend Coverage Summary (`8/8` suites passed, `36/36` tests passed)
+
+| File / Scope | Statement Coverage | Branch Coverage | Uncovered Lines |
+| --- | --- | --- | --- |
+| **All scoped frontend files** | **99.68%** | **94.11%** | — |
+| `src/App.tsx` | 100% | 96.87% | 34 |
+| `src/api.ts` | 100% | 100% | — |
+| `src/i18n.ts` | 100% | 100% | — |
+| `src/components/Footer.tsx` | 100% | 100% | — |
+| `src/components/Navbar.tsx` | 100% | 100% | — |
+| `src/components/ui.tsx` | 100% | 98.61% | 198 |
+| `src/components/dashboard/helpers.ts` | 100% | 87.85% | 61, 84, 129, 147–151, 154, 184–188, 224–229 |
+| `src/data/surahs.ts` | 92.30% | 100% | `getLocalSurah` helper (line 138) |
+
+### 16.4 Uncovered Statements and Branches Analysis
+
+High coverage was achieved by writing focused, readable unit and Supertest tests that directly exercise each module's main path, edge cases, and error branches. The remaining uncovered items within the scoped files are:
+
+- **Backend:**
+  - `src/app.js` (lines 23–24): Production-only HTTPS redirect middleware (`if (env.isProd)`), production ternary options (`trust proxy`, `morgan`, rate limit cap), and the `429` rate-limit handler callback are not triggered when `NODE_ENV=test`.
+  - `src/services/quran.service.js` (lines 38–40): Least-oldest cache eviction branch triggered only once the in-memory `Map` reaches `160` entries, plus minor fallback expressions.
+  - `src/middleware/auth.js` (line 89), `src/middleware/errorHandler.js` (lines 15, 39), and `src/services/branch.service.js` (line 38): Defensive nullish fallbacks and production-only error message masking (`env.isProd`).
+- **Frontend:**
+  - `src/data/surahs.ts` (line 138): The `getLocalSurah` single-line helper export was not invoked by `surahs.test.ts`.
+  - `src/App.tsx` (line 34): Empty-hash fallback (`|| 'home'`) inside the `hashchange` listener.
+  - `src/components/ui.tsx` (line 198): Missing `content-type` header nullish fallback (`?? ""`).
+  - `src/components/dashboard/helpers.ts`: Optional-chaining and default-value fallbacks (for example `c.groups ?? []`, `g.currentEnrolled ?? 0`, `d.balance ?? 0`, and `link.parent ?? link`).
+
+Database-heavy backend services/models requiring live MongoDB replica-set transactions (`academic.service.js`, `course.service.js`, `lecture.service.js`, `schedule.service.js`, `auth.service.js`, `material.service.js`, `notification.service.js`, `mail.service.js`, and `reminder.job.js`) and large interactive dashboard/reader UI components (`QuranPage.tsx`, `AuthPage.tsx`, `Dashboard.tsx`, `AdminPanels.tsx`, `StudentRecordsPanel.tsx`, and modals) are intentionally outside the current `collectCoverageFrom` unit scope and remain candidates for future integration testing against an in-memory MongoDB replica set.
