@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import AppError from '../utils/AppError.js';
+import { withTransaction } from '../utils/transaction.js';
 import { POINTS_REASONS, PointsReason } from '../constants/enums.js';
 
 const { Schema } = mongoose;
@@ -63,18 +64,19 @@ pointsSchema.pre('save', function blockResave() {
 
 async function applyAward(input, session) {
   const { student, points, dedupeKey } = input;
-  if (dedupeKey && (await this.exists({ dedupeKey }).session(session))) return null;
+  const opts = session ? { session } : {};
+  if (dedupeKey && (await this.exists({ dedupeKey }).session(session ?? null))) return null;
 
   const Student = mongoose.model('Student');
   if (points < 0) {
-    const res = await Student.updateOne({ _id: student, pointsBalance: { $gte: -points } }, { $inc: { pointsBalance: points } }, { session });
+    const res = await Student.updateOne({ _id: student, pointsBalance: { $gte: -points } }, { $inc: { pointsBalance: points } }, opts);
     if (!res.matchedCount) throw new AppError('Adjustment would make the points balance negative (or student not found)', 409);
   }
 
-  const [txn] = await this.create([input], { session });
+  const [txn] = await this.create([input], opts);
 
   if (points > 0) {
-    const res = await Student.updateOne({ _id: student }, { $inc: { pointsBalance: points } }, { session });
+    const res = await Student.updateOne({ _id: student }, { $inc: { pointsBalance: points } }, opts);
     if (!res.matchedCount) throw new AppError('Student not found', 404);
   }
   return txn;
@@ -87,16 +89,7 @@ async function applyAward(input, session) {
 pointsSchema.statics.award = async function award(input, { session } = {}) {
   try {
     if (session) return await applyAward.call(this, input, session);
-    const own = await mongoose.startSession();
-    try {
-      let result = null;
-      await own.withTransaction(async () => {
-        result = await applyAward.call(this, input, own);
-      });
-      return result;
-    } finally {
-      await own.endSession();
-    }
+    return await withTransaction((own) => applyAward.call(this, input, own));
   } catch (err) {
     if (err.code === 11000 && input.dedupeKey) return null;
     throw err;

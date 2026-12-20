@@ -311,9 +311,10 @@ export async function enrollStudent(admin, { studentId, classGroupId }) {
   if (clashes.length) throw new AppError("Schedule conflict: the class overlaps with the student's existing schedule", 409, { clashes });
 
   const enrollment = await withTransaction(async (session) => {
-    const reserved = await ClassGroup.reserveSeat(group._id, { session }); // atomic currentEnrolled++
+    const opts = session ? { session } : {};
+    const reserved = await ClassGroup.reserveSeat(group._id, opts); // atomic currentEnrolled++
     if (!reserved) throw new AppError('No available seats in this class', 409);
-    const [created] = await Enrollment.create([{ student: student._id, classGroup: group._id, course: course._id, enrolledBy: admin._id }], { session });
+    const [created] = await Enrollment.create([{ student: student._id, classGroup: group._id, course: course._id, enrolledBy: admin._id }], opts);
     return created;
   });
 
@@ -343,18 +344,19 @@ export async function moveStudent(admin, enrollmentId, classGroupId) {
   if (clashes.length) throw new AppError("Schedule conflict: the target class overlaps with the student's existing schedule", 409, { clashes });
 
   const moved = await withTransaction(async (session) => {
-    const reserved = await ClassGroup.reserveSeat(target._id, { session });
+    const opts = session ? { session } : {};
+    const reserved = await ClassGroup.reserveSeat(target._id, opts);
     if (!reserved) throw new AppError('No available seats in the target class', 409);
     enrollment.status = EnrollmentStatus.DROPPED;
     enrollment.endedAt = new Date();
-    await enrollment.save({ session });
-    await ClassGroup.releaseSeat(enrollment.classGroup, { session });
+    await enrollment.save(opts);
+    await ClassGroup.releaseSeat(enrollment.classGroup, opts);
     const [created] = await Enrollment.create([{
       student: enrollment.student._id,
       classGroup: target._id,
       course: targetCourse._id,
       enrolledBy: admin._id,
-    }], { session });
+    }], opts);
     return created;
   });
 
@@ -375,9 +377,10 @@ export async function unenrollStudent(admin, enrollmentId) {
   const before = snapshot(enrollment);
 
   await withTransaction(async (session) => {
+    const opts = session ? { session } : {};
     enrollment.status = EnrollmentStatus.DROPPED;
-    await enrollment.save({ session });
-    await ClassGroup.releaseSeat(enrollment.classGroup, { session });
+    await enrollment.save(opts);
+    await ClassGroup.releaseSeat(enrollment.classGroup, opts);
   });
 
   await recordAudit({ action: AuditAction.STUDENT_UNENROLLED, entityType: AuditEntity.Enrollment, entityId: enrollment._id, before, after: enrollment });

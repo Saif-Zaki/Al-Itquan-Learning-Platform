@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 680" width="1080" height="680" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title>UML Use Case Diagram — UC-01 to UC-04</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowNavy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1E3A5F"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1B6B52"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrowOpen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#475569" stroke-width="1.3"/>
+    </marker>
+    <marker id="triHollow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.5"/>
+    </marker>
+    <marker id="diamondFilled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="12" markerHeight="9" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#1E3A5F" stroke="#1E3A5F" stroke-width="1"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+  <rect width="1080" height="680" fill="#FFFFFF"/>
+<rect x="20" y="16" width="1040" height="40" rx="6" fill="#1E3A5F"/><text x="540" y="41" font-size="15" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="540" dy="0">UML 2.5 Use Case Diagram — Al-Itqan Core Scenarios (UC-01 to UC-04)</tspan></text><rect x="220" y="76" width="635" height="558" rx="10" fill="#F8FAFC" stroke="#1E3A5F" stroke-width="2"/><text x="537" y="100" font-size="13" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="537" dy="0">«system»  Al-Itqan Learning Platform</tspan></text><ellipse cx="430" cy="178" rx="152" ry="46" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="2.1" filter="url(#shadow)"/><text x="430" y="170" font-size="11.2" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">UC-01: User Auth, Recovery</tspan></text><text x="430" y="186" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">&amp; Parent–Child Account Linking</tspan></text><ellipse cx="430" cy="312" rx="152" ry="46" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="2.1" filter="url(#shadow)"/><text x="430" y="304" font-size="11.2" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">UC-02: Course Setup, Weekly</tspan></text><text x="430" y="320" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">Scheduling &amp; Atomic Enrollment</tspan></text><ellipse cx="430" cy="446" rx="152" ry="46" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="2.1" filter="url(#shadow)"/><text x="430" y="438" font-size="11.2" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">UC-03: Online Lectures,</tspan></text><text x="430" y="454" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">Reminders &amp; Protected Join</tspan></text><ellipse cx="430" cy="574" rx="152" ry="46" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="2.1" filter="url(#shadow)"/><text x="430" y="566" font-size="11.2" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">UC-04: Attendance, Evaluation,</tspan></text><text x="430" y="582" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="430" dy="0">Quran Progress &amp; Parent Tracking</tspan></text><ellipse cx="722" cy="150" rx="108" ry="28" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="154" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Verify JWT &amp; RBAC</tspan></text><ellipse cx="722" cy="226" rx="108" ry="28" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="230" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Send 6-Digit OTP</tspan></text><ellipse cx="722" cy="312" rx="114" ry="30" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="304" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Check Schedule &amp;</tspan></text><text x="722" y="320" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Seat Conflicts</tspan></text><ellipse cx="722" cy="408" rx="114" ry="30" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="400" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Generate Meet /</tspan></text><text x="722" y="416" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Jitsi Room Link</tspan></text><ellipse cx="722" cy="482" rx="114" ry="30" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="474" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Dispatch 30-Min</tspan></text><text x="722" y="490" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Lecture Reminder</tspan></text><ellipse cx="722" cy="574" rx="116" ry="32" fill="#FFFFFF" stroke="#64748B" stroke-width="1.3" filter="url(#shadow)"/><text x="722" y="566" font-size="9.6" fill="#334155" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Award Idempotent</tspan></text><text x="722" y="582" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="722" dy="0">Points &amp; Notify Parent</tspan></text><line x1="580" y1="166" x2="614" y2="152" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="567" y="142" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="597" y="152" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="597" dy="0">«include»</tspan></text><line x1="580" y1="194" x2="616" y2="222" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="566" y="206" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="596" y="216" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="596" dy="0">«extend»</tspan></text><line x1="582" y1="312" x2="608" y2="312" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="565" y="291" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="595" y="301" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="595" dy="0">«include»</tspan></text><line x1="576" y1="430" x2="610" y2="412" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="562" y="402" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="592" y="412" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="592" dy="0">«include»</tspan></text><line x1="576" y1="462" x2="610" y2="479" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="562" y="473" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="592" y="483" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="592" dy="0">«include»</tspan></text><line x1="582" y1="574" x2="606" y2="574" stroke="#475569" stroke-width="1.2" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+    <rect x="564" y="552" width="60" height="14" rx="2" fill="#F8FAFC"/>
+    <text x="594" y="562" font-size="8.4" fill="#64748B" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="594" dy="0">«include»</tspan></text>
+  <g>
+    <circle cx="95" cy="96" r="10" fill="#FFFFFF" stroke="#334155" stroke-width="2"/>
+    <line x1="95" y1="106" x2="95" y2="130" stroke="#334155" stroke-width="2"/>
+    <line x1="80" y1="114" x2="110" y2="114" stroke="#334155" stroke-width="2"/>
+    <line x1="95" y1="130" x2="83" y2="148" stroke="#334155" stroke-width="2"/>
+    <line x1="95" y1="130" x2="107" y2="148" stroke="#334155" stroke-width="2"/>
+    <text x="95" y="164" font-size="11" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">Guest / Visitor</tspan></text>
+    
+  </g>
+  <g>
+    <circle cx="95" cy="224" r="10" fill="#FFFFFF" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="234" x2="95" y2="258" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="80" y1="242" x2="110" y2="242" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="258" x2="83" y2="276" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="258" x2="107" y2="276" stroke="#1B6B52" stroke-width="2"/>
+    <text x="95" y="292" font-size="11" fill="#1B6B52" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">Parent</tspan></text>
+    <text x="95" y="306" font-size="9.5" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">(Guardian)</tspan></text>
+  </g>
+  <g>
+    <circle cx="95" cy="354" r="10" fill="#FFFFFF" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="364" x2="95" y2="388" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="80" y1="372" x2="110" y2="372" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="388" x2="83" y2="406" stroke="#1B6B52" stroke-width="2"/>
+    <line x1="95" y1="388" x2="107" y2="406" stroke="#1B6B52" stroke-width="2"/>
+    <text x="95" y="422" font-size="11" fill="#1B6B52" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">Student</tspan></text>
+    
+  </g>
+  <g>
+    <circle cx="95" cy="484" r="10" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="494" x2="95" y2="518" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="80" y1="502" x2="110" y2="502" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="518" x2="83" y2="536" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="518" x2="107" y2="536" stroke="#1E3A5F" stroke-width="2"/>
+    <text x="95" y="552" font-size="11" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">Sheikh</tspan></text>
+    <text x="95" y="566" font-size="9.5" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">(Instructor)</tspan></text>
+  </g>
+  <g>
+    <circle cx="95" cy="594" r="10" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="604" x2="95" y2="628" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="80" y1="612" x2="110" y2="612" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="628" x2="83" y2="646" stroke="#1E3A5F" stroke-width="2"/>
+    <line x1="95" y1="628" x2="107" y2="646" stroke="#1E3A5F" stroke-width="2"/>
+    <text x="95" y="662" font-size="11" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="95" dy="0">Admin</tspan></text>
+    
+  </g><line x1="115" y1="118" x2="282" y2="165" stroke="#334155" stroke-width="1.35"/><line x1="115" y1="240" x2="280" y2="184" stroke="#1B6B52" stroke-width="1.35"/><line x1="115" y1="260" x2="292" y2="550" stroke="#1B6B52" stroke-width="1.35"/><line x1="115" y1="368" x2="285" y2="195" stroke="#1B6B52" stroke-width="1.35"/><line x1="115" y1="382" x2="278" y2="444" stroke="#1B6B52" stroke-width="1.35"/><line x1="115" y1="396" x2="280" y2="564" stroke="#1B6B52" stroke-width="1.35"/><line x1="115" y1="496" x2="278" y2="452" stroke="#1E3A5F" stroke-width="1.35"/><line x1="115" y1="514" x2="278" y2="578" stroke="#1E3A5F" stroke-width="1.35"/><line x1="115" y1="608" x2="285" y2="330" stroke="#1E3A5F" stroke-width="1.35"/><rect x="895" y="200" width="155" height="50" rx="5" fill="#FEF5E7" stroke="#B45309" stroke-width="1.4" filter="url(#shadow)"/><text x="972.5" y="218" font-size="8.8" fill="#B45309" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">«external»</tspan></text><text x="972.5" y="234" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">Resend / SMTP</tspan></text><rect x="895" y="378" width="155" height="60" rx="5" fill="#FEF5E7" stroke="#B45309" stroke-width="1.4" filter="url(#shadow)"/><text x="972.5" y="396" font-size="8.8" fill="#B45309" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">«external»</tspan></text><text x="972.5" y="412" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">Google Calendar</tspan><tspan x="972.5" dy="15">&amp; Jitsi Meet</tspan></text><rect x="895" y="460" width="155" height="50" rx="5" fill="#FEF5E7" stroke="#B45309" stroke-width="1.4" filter="url(#shadow)"/><text x="972.5" y="478" font-size="8.8" fill="#B45309" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">«system»</tspan></text><text x="972.5" y="494" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="972.5" dy="0">node-cron Timer</tspan></text><line x1="830" y1="226" x2="895" y2="226" stroke="#B45309" stroke-width="1.35"/><line x1="836" y1="408" x2="895" y2="408" stroke="#B45309" stroke-width="1.35"/><line x1="836" y1="482" x2="895" y2="482" stroke="#B45309" stroke-width="1.35"/><text x="540" y="658" font-size="9.2" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="540" dy="0">Notation: Standard UML 2.5   •   Solid line = Actor association   •   Dashed «include» / «extend» = Mandatory / conditional sub-behavior   •   External actors shown right</tspan></text></svg>

@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 1227" width="1150" height="1227" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title>SD-02 (UC-02) — Course Configuration, Weekly Scheduling &amp; Atomic Student Enrollment</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowNavy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1E3A5F"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1B6B52"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrowOpen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#475569" stroke-width="1.3"/>
+    </marker>
+    <marker id="triHollow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.5"/>
+    </marker>
+    <marker id="diamondFilled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="12" markerHeight="9" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#1E3A5F" stroke="#1E3A5F" stroke-width="1"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+  <rect width="1150" height="1227" fill="#FFFFFF"/>
+<rect x="18" y="14" width="1114" height="40" rx="6" fill="#1E3A5F"/><text x="575" y="39" font-size="14" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">SD-02 (UC-02) — Course Configuration, Weekly Scheduling &amp; Atomic Student Enrollment</tspan></text><rect x="63.5" y="76" width="148" height="44" rx="6" fill="#EAF5F0" stroke="#1B6B52" stroke-width="1.5" filter="url(#shadow)"/><text x="137.5" y="91" font-size="8.2" fill="#1B6B52" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="137.5" dy="0">«actor»</tspan></text><text x="137.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="137.5" dy="0">Admin</tspan></text><line x1="137.5" y1="120" x2="137.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="238.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="312.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">«boundary»</tspan></text><text x="312.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">Admin UI</tspan></text><line x1="312.5" y1="120" x2="312.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="413.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="487.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">«control»</tspan></text><text x="487.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">Course/Sched Svc</tspan></text><line x1="487.5" y1="120" x2="487.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="588.5" y="76" width="148" height="44" rx="6" fill="#F3EEFC" stroke="#5B21B6" stroke-width="1.5" filter="url(#shadow)"/><text x="662.5" y="91" font-size="8.2" fill="#5B21B6" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">«database»</tspan></text><text x="662.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">MongoDB Atlas</tspan></text><line x1="662.5" y1="120" x2="662.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="763.5" y="76" width="148" height="44" rx="6" fill="#F3EEFC" stroke="#5B21B6" stroke-width="1.5" filter="url(#shadow)"/><text x="837.5" y="91" font-size="8.2" fill="#5B21B6" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="837.5" dy="0">«immutable»</tspan></text><text x="837.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="837.5" dy="0">AuditLog</tspan></text><line x1="837.5" y1="120" x2="837.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="938.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="1012.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="1012.5" dy="0">«control»</tspan></text><text x="1012.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="1012.5" dy="0">Notification Svc</tspan></text><line x1="1012.5" y1="120" x2="1012.5" y2="1171" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="85.5" y="568" width="979" height="235" rx="3" fill="#F8FAFC" fill-opacity="0.35" stroke="#1E3A5F" stroke-width="1.2" stroke-dasharray="4,2"/>
+<line x1="85.5" y1="725" x2="1064.5" y2="725" stroke="#1E3A5F" stroke-width="1.1" stroke-dasharray="5,3"/>
+<rect x="91.5" y="728" width="118.39999999999999" height="15" rx="2" fill="#FFFFFF"/>
+<text x="97.5" y="739" font-size="8.7" fill="#9F1239" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="97.5" dy="0">[overlap detected]</tspan></text>
+<rect x="85.5" y="897" width="804" height="235" rx="3" fill="#F8FAFC" fill-opacity="0.35" stroke="#1E3A5F" stroke-width="1.2" stroke-dasharray="4,2"/>
+<line x1="85.5" y1="1054" x2="889.5" y2="1054" stroke="#1E3A5F" stroke-width="1.1" stroke-dasharray="5,3"/>
+<rect x="91.5" y="1057" width="164.79999999999998" height="15" rx="2" fill="#FFFFFF"/>
+<text x="97.5" y="1068" font-size="8.7" fill="#9F1239" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="97.5" dy="0">[full capacity or overlap]</tspan></text>
+<line x1="137.5" y1="156" x2="312.5" y2="156" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="136.25" y="138" width="177.5" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="225" y="149" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="225" dy="0">1. Create Course + ClassGroups</tspan></text>
+<line x1="312.5" y1="198" x2="487.5" y2="198" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="273.1" y="180" width="253.8" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="400" y="191" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="400" dy="0">2. POST /api/v1/courses (capacity sum check)</tspan></text>
+<line x1="487.5" y1="240" x2="662.5" y2="240" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="480.8" y="222" width="188.4" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="233" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">3. Insert Course &amp; ClassGroup(s)</tspan></text>
+<line x1="487.5" y1="282" x2="837.5" y2="282" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="573.75" y="264" width="177.5" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="275" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">4. recordAudit(COURSE_CREATED)</tspan></text>
+<line x1="137.5" y1="324" x2="487.5" y2="324" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="193.77499999999998" y="306" width="237.45000000000002" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="317" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">5. POST /courses/:id/sheikhs { sheikhId }</tspan></text>
+<path d="M 487.5 358 L 521.5 358 L 521.5 374 L 489.5 374" fill="none" stroke="#1E3A5F" stroke-width="1.4" marker-end="url(#arrowNavy)"/>
+<rect x="525.5" y="356" width="204.4" height="15" rx="2" fill="#FFFFFF"/>
+<text x="529.5" y="367" font-size="8.7" fill="#1E3A5F" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="529.5" dy="0">6. assertQualified (ijazah for Hifz)</tspan></text>
+<line x1="487.5" y1="408" x2="662.5" y2="408" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="450.825" y="390" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="401" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">7. Save CourseAssignment &amp; set group.sheikh</tspan></text>
+<line x1="487.5" y1="450" x2="1012.5" y2="450" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="653.075" y="432" width="193.85" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="443" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">8. notifyUser(sheikh, ASSIGNMENT)</tspan></text>
+<line x1="137.5" y1="492" x2="487.5" y2="492" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="177.42499999999998" y="474" width="270.15000000000003" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="485" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">9. POST /schedules { groupId, day, start, end }</tspan></text>
+<line x1="487.5" y1="534" x2="662.5" y2="534" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="491.7" y="516" width="166.6" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="527" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">10. schedule.findConflicts()</tspan></text>
+<rect x="85.5" y="568" width="42" height="19" fill="#1E3A5F"/>
+<text x="106.5" y="581" font-size="9.2" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="106.5" dy="0">alt</tspan></text>
+<rect x="131.5" y="570" width="89.39999999999999" height="16" rx="2" fill="#FFFFFF"/>
+<text x="138.5" y="581" font-size="8.8" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="138.5" dy="0">[no conflict]</tspan></text>
+<line x1="487.5" y1="609" x2="662.5" y2="609" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="508.05" y="591" width="133.9" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="602" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">11. Save Schedule slot</tspan></text>
+<line x1="487.5" y1="651" x2="837.5" y2="651" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="565.575" y="633" width="193.85" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="644" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">12. recordAudit(SCHEDULE_CREATED)</tspan></text>
+<line x1="487.5" y1="693" x2="1012.5" y2="693" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="658.525" y="675" width="182.95000000000002" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="686" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">13. notifyGroupScheduleChange()</tspan></text>
+<line x1="487.5" y1="765" x2="137.5" y2="765" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="210.125" y="747" width="204.75" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="758" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">11b. 409 Schedule conflict detected</tspan></text>
+<line x1="137.5" y1="821" x2="487.5" y2="821" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="163.79999999999998" y="803" width="297.40000000000003" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="814" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">14. POST /courses/enrollments { studentId, groupId }</tspan></text>
+<line x1="487.5" y1="863" x2="662.5" y2="863" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="453.55" y="845" width="242.9" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="856" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">15. findConflictsForStudent() + check seat</tspan></text>
+<rect x="85.5" y="897" width="42" height="19" fill="#1E3A5F"/>
+<text x="106.5" y="910" font-size="9.2" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="106.5" dy="0">alt</tspan></text>
+<rect x="131.5" y="899" width="159" height="16" rx="2" fill="#FFFFFF"/>
+<text x="138.5" y="910" font-size="8.8" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="138.5" dy="0">[seat free &amp; no conflict]</tspan></text>
+<line x1="487.5" y1="938" x2="662.5" y2="938" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="442.5" y="920" width="265" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="575" y="931" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">16. withTransaction: reserveSeat() + insert Enrollment</tspan></text>
+<line x1="487.5" y1="980" x2="837.5" y2="980" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="565.575" y="962" width="193.85" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="973" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">17. recordAudit(STUDENT_ENROLLED)</tspan></text>
+<line x1="487.5" y1="1022" x2="137.5" y2="1022" stroke="#1B6B52" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="234.64999999999998" y="1004" width="155.70000000000002" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="1015" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">18. 201 Created Enrollment</tspan></text>
+<line x1="487.5" y1="1094" x2="137.5" y2="1094" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="196.5" y="1076" width="232" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="1087" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">16b. 409 Rollback / No seats or conflict</tspan></text><text x="575" y="1209" font-size="9" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">Matches backend/src/services/course.service.js, schedule.service.js, ClassGroup.js, Schedule.js, and Enrollment.js.</tspan></text></svg>
