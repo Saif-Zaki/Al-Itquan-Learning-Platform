@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1150 1185" width="1150" height="1185" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <title>SD-04 (UC-04) — Attendance, Evaluations, Quran Progress, Revisions &amp; Parent Monitoring</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#475569"/>
+    </marker>
+    <marker id="arrowNavy" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1E3A5F"/>
+    </marker>
+    <marker id="arrowEmerald" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#1B6B52"/>
+    </marker>
+    <marker id="arrowAmber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1.2 L 9.5 5 L 0 8.8 z" fill="#B45309"/>
+    </marker>
+    <marker id="arrowOpen" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5" fill="none" stroke="#475569" stroke-width="1.3"/>
+    </marker>
+    <marker id="triHollow" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="11" markerHeight="11" orient="auto-start-reverse">
+      <path d="M 1 1 L 11 6 L 1 11 z" fill="#FFFFFF" stroke="#1E3A5F" stroke-width="1.5"/>
+    </marker>
+    <marker id="diamondFilled" viewBox="0 0 14 10" refX="1" refY="5" markerWidth="12" markerHeight="9" orient="auto">
+      <path d="M 1 5 L 7 1 L 13 5 L 7 9 z" fill="#1E3A5F" stroke="#1E3A5F" stroke-width="1"/>
+    </marker>
+    <filter id="shadow" x="-3%" y="-3%" width="106%" height="110%">
+      <feDropShadow dx="0" dy="1.5" stdDeviation="2" flood-color="#0F172A" flood-opacity="0.06"/>
+    </filter>
+  </defs>
+  <rect width="1150" height="1185" fill="#FFFFFF"/>
+<rect x="18" y="14" width="1114" height="40" rx="6" fill="#1E3A5F"/><text x="575" y="39" font-size="14" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">SD-04 (UC-04) — Attendance, Evaluations, Quran Progress, Revisions &amp; Parent Monitoring</tspan></text><rect x="63.5" y="76" width="148" height="44" rx="6" fill="#EAF5F0" stroke="#1B6B52" stroke-width="1.5" filter="url(#shadow)"/><text x="137.5" y="91" font-size="8.2" fill="#1B6B52" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="137.5" dy="0">«actor»</tspan></text><text x="137.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="137.5" dy="0">Sheikh</tspan></text><line x1="137.5" y1="120" x2="137.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="238.5" y="76" width="148" height="44" rx="6" fill="#EAF5F0" stroke="#1B6B52" stroke-width="1.5" filter="url(#shadow)"/><text x="312.5" y="91" font-size="8.2" fill="#1B6B52" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">«actor»</tspan></text><text x="312.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">Parent</tspan></text><line x1="312.5" y1="120" x2="312.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="413.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="487.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">«control»</tspan></text><text x="487.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">Academic Svc</tspan></text><line x1="487.5" y1="120" x2="487.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="588.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="662.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">«control»</tspan></text><text x="662.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">Auth Guard</tspan></text><line x1="662.5" y1="120" x2="662.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="763.5" y="76" width="148" height="44" rx="6" fill="#F3EEFC" stroke="#5B21B6" stroke-width="1.5" filter="url(#shadow)"/><text x="837.5" y="91" font-size="8.2" fill="#5B21B6" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="837.5" dy="0">«database»</tspan></text><text x="837.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="837.5" dy="0">MongoDB Atlas</tspan></text><line x1="837.5" y1="120" x2="837.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="938.5" y="76" width="148" height="44" rx="6" fill="#EDF3FA" stroke="#1E3A5F" stroke-width="1.5" filter="url(#shadow)"/><text x="1012.5" y="91" font-size="8.2" fill="#1E3A5F" font-weight="normal" font-style="italic" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="1012.5" dy="0">«control»</tspan></text><text x="1012.5" y="107" font-size="10.2" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="1012.5" dy="0">Points / Notif</tspan></text><line x1="1012.5" y1="120" x2="1012.5" y2="1129" stroke="#CBD5E1" stroke-width="1.4" stroke-dasharray="5,4"/><rect x="85.5" y="652" width="979" height="193" rx="3" fill="#F8FAFC" fill-opacity="0.35" stroke="#1E3A5F" stroke-width="1.2" stroke-dasharray="4,2"/>
+<line x1="85.5" y1="767" x2="1064.5" y2="767" stroke="#1E3A5F" stroke-width="1.1" stroke-dasharray="5,3"/>
+<rect x="91.5" y="770" width="153.2" height="15" rx="2" fill="#FFFFFF"/>
+<text x="97.5" y="781" font-size="8.7" fill="#9F1239" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="97.5" dy="0">[unmemorized ayah range]</tspan></text>
+<rect x="260.5" y="939" width="629" height="151" rx="3" fill="#F8FAFC" fill-opacity="0.35" stroke="#1E3A5F" stroke-width="1.2" stroke-dasharray="4,2"/>
+<line x1="260.5" y1="1012" x2="889.5" y2="1012" stroke="#1E3A5F" stroke-width="1.1" stroke-dasharray="5,3"/>
+<rect x="266.5" y="1015" width="135.8" height="15" rx="2" fill="#FFFFFF"/>
+<text x="272.5" y="1026" font-size="8.7" fill="#9F1239" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="272.5" dy="0">[unlinked or pending]</tspan></text>
+<line x1="137.5" y1="156" x2="487.5" y2="156" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="188.325" y="138" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="149" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">1. PUT /lectures/:id/attendance { entries }</tspan></text>
+<line x1="487.5" y1="198" x2="837.5" y2="198" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="554.675" y="180" width="215.65" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="191" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">2. Upsert AttendanceRecord + AuditLog</tspan></text>
+<line x1="487.5" y1="240" x2="1012.5" y2="240" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="636.725" y="222" width="226.55" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="233" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">3. If ABSENT → notifyParentsOf(ABSENCE)</tspan></text>
+<line x1="487.5" y1="282" x2="1012.5" y2="282" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="620.375" y="264" width="259.25" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="275" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">4. Check streak (5/10/20/40) → Points.award()</tspan></text>
+<line x1="137.5" y1="324" x2="487.5" y2="324" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="171.975" y="306" width="281.05" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="317" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">5. POST /academic/evaluations { score, feedback }</tspan></text>
+<line x1="487.5" y1="366" x2="837.5" y2="366" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="546.5" y="348" width="232" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="359" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">6. Validate enrollment &amp; save Evaluation</tspan></text>
+<line x1="487.5" y1="408" x2="1012.5" y2="408" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="631.275" y="390" width="237.45000000000002" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="401" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">7. notifyParentsOf(EVALUATION) + AuditLog</tspan></text>
+<line x1="137.5" y1="450" x2="487.5" y2="450" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="171.975" y="432" width="281.05" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="443" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">8. POST /academic/quran-progress { surah, ayahs }</tspan></text>
+<line x1="487.5" y1="492" x2="837.5" y2="492" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="535.6" y="474" width="253.8" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="485" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">9. Validate 114-Surah catalog; save progress</tspan></text>
+<line x1="487.5" y1="534" x2="1012.5" y2="534" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="617.65" y="516" width="264.70000000000005" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="527" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">10. If targetMet → Points.award(+20, MEM:&lt;id&gt;)</tspan></text>
+<line x1="137.5" y1="576" x2="487.5" y2="576" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="182.875" y="558" width="259.25" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="569" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">11. POST /academic/revisions { SABQI|MANZIL }</tspan></text>
+<line x1="487.5" y1="618" x2="837.5" y2="618" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="535.6" y="600" width="253.8" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="611" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">12. isMemorized() union check across history</tspan></text>
+<rect x="85.5" y="652" width="42" height="19" fill="#1E3A5F"/>
+<text x="106.5" y="665" font-size="9.2" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="106.5" dy="0">alt</tspan></text>
+<rect x="131.5" y="654" width="188" height="16" rx="2" fill="#FFFFFF"/>
+<text x="138.5" y="665" font-size="8.8" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="138.5" dy="0">[range inside memorized union]</tspan></text>
+<line x1="487.5" y1="693" x2="837.5" y2="693" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="532.875" y="675" width="259.25" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="662.5" y="686" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="662.5" dy="0">13. Save RevisionRecord (next due: 1/3/7/14d)</tspan></text>
+<line x1="487.5" y1="735" x2="1012.5" y2="735" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="636.725" y="717" width="226.55" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="728" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">14. notifyUser(REVISION_DUE) + AuditLog</tspan></text>
+<line x1="487.5" y1="807" x2="137.5" y2="807" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="188.325" y="789" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="312.5" y="800" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="312.5" dy="0">13b. 422 Record memorization progress first</tspan></text>
+<line x1="312.5" y1="863" x2="662.5" y2="863" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="363.325" y="845" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="487.5" y="856" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">15. GET /academic/quran-progress/:studentId</tspan></text>
+<line x1="662.5" y1="905" x2="837.5" y2="905" stroke="#1E3A5F" stroke-width="1.5" marker-end="url(#arrowNavy)"/>
+<rect x="617.5" y="887" width="265" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="750" y="898" font-size="8.8" fill="#334155" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="750" dy="0">16. assertStudentAccess → ParentChildLink.isLinked()</tspan></text>
+<rect x="260.5" y="939" width="42" height="19" fill="#1E3A5F"/>
+<text x="281.5" y="952" font-size="9.2" fill="#FFFFFF" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="281.5" dy="0">alt</tspan></text>
+<rect x="306.5" y="941" width="141.6" height="16" rx="2" fill="#FFFFFF"/>
+<text x="313.5" y="952" font-size="8.8" fill="#1E3A5F" font-weight="bold" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="start"><tspan x="313.5" dy="0">[approved link exists]</tspan></text>
+<line x1="662.5" y1="980" x2="312.5" y2="980" stroke="#1B6B52" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="363.325" y="962" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="487.5" y="973" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">17. 200 OK { current, history } (read-only)</tspan></text>
+<line x1="662.5" y1="1052" x2="312.5" y2="1052" stroke="#64748B" stroke-width="1.5" stroke-dasharray="5,3" marker-end="url(#arrowOpen)"/>
+<rect x="363.325" y="1034" width="248.35" height="15" rx="2" fill="#FFFFFF" opacity="0.96"/>
+<text x="487.5" y="1045" font-size="8.8" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="487.5" dy="0">17b. 403 Not allowed to access student data</tspan></text><text x="575" y="1167" font-size="9" fill="#64748B" font-weight="normal" font-style="normal" font-family="Segoe UI, Arial, Helvetica, sans-serif" text-anchor="middle"><tspan x="575" dy="0">Matches backend/src/services/academic.service.js, auth.js, PointsTransaction.js, QuranProgress.js, and RevisionRecord.js.</tspan></text></svg>
